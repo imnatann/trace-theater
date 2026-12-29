@@ -6,6 +6,8 @@ import type { Trial } from '../local/judge'
 import { headers, local } from './feed'
 import type { Connection } from './fixes'
 import type { Summary } from './data'
+import { exclusion } from './monitor'
+import { Progress, WatchPanel, useClock, duration, type Actions } from './WatchPanel'
 import './pilot.css'
 
 const empty: Status = {
@@ -121,23 +123,35 @@ function Result({ report: r }: { report: Report }) {
     </div>
   )
 }
-export function Autopilot({ state, all }: { state?: Connection; all: Summary[] }) {
+export function Autopilot({
+  state,
+  all,
+  refresh,
+  inspect,
+}: { state?: Connection; all: Summary[] } & Actions) {
   const [status, setStatus] = useState(empty),
     [error, warn] = useState(''),
     [busy, wait] = useState(false),
     [show, toggle] = useState(false)
   const [selection, select] = useState('next'),
     [slow, regress] = useState(true)
-  const recent = all
-    .filter(
-      (s) =>
-        s.id.startsWith('omp-') &&
-        !s.parent &&
-        s.messages === 1 &&
-        s.tools.some((t) => ['edit', 'write'].includes(t.name)),
-    )
-    .slice(0, 60)
+  const recent = all.filter((s) => s.id.startsWith('omp-') && !exclusion(s)).slice(0, 60)
   const watching = !!(status.remaining || status.running)
+  const [disconnected, disconnect] = useState(false)
+  const [loaded, load] = useState(false)
+  const now = useClock(watching)
+  const current = status.history[0]
+  const mode = !local
+    ? 'Simulation'
+    : disconnected
+      ? 'Disconnected'
+      : !loaded && state?.project
+        ? 'Connecting'
+        : status.running
+          ? 'Working'
+          : status.remaining
+            ? 'Watching'
+            : 'Off'
   useEffect(() => {
     if (!local || !state?.project) return
     let mounted = true,
@@ -145,18 +159,22 @@ export function Autopilot({ state, all }: { state?: Connection; all: Summary[] }
     async function poll() {
       try {
         const snapshot = await api()
-        if (mounted) setStatus(snapshot)
+        if (mounted) {
+          setStatus(snapshot)
+          disconnect(false)
+          load(true)
+        }
       } catch {
-        if (mounted) warn('Could not refresh Autopilot. Check your local server.')
+        if (mounted) disconnect(true)
       }
-      if (mounted) timer = window.setTimeout(poll, watching ? 1300 : 10000)
+      if (mounted) timer = window.setTimeout(poll, watching || disconnected ? 1300 : 8000)
     }
     if (!busy) void poll()
     return () => {
       mounted = false
       clearTimeout(timer)
     }
-  }, [state?.project, busy, watching])
+  }, [state?.project, busy, watching, disconnected])
   async function act(action: 'start' | 'stop' | 'undo') {
     warn('')
     wait(true)
@@ -211,30 +229,62 @@ export function Autopilot({ state, all }: { state?: Connection; all: Summary[] }
         <div className="ap-title">
           <Activity size={22} />
           <h2>Autopilot</h2>
-          <small>{!local ? 'Simulation' : watching ? 'Running' : 'Off'}</small>
+          <small className={watching && !disconnected ? 'ap-on' : ''}>{mode}</small>
         </div>
         {watching ? (
           local && (
             <button className="tt-btn" disabled={busy} onClick={() => act('stop')}>
-              <Square size={14} /> Stop
+              <Square size={14} /> {status.running ? 'Stop replay' : 'Stop watching'}
             </button>
           )
         ) : (
-          <button className="fx-primary" onClick={() => toggle(!show)} disabled={busy}>
+          <button
+            className="fx-primary"
+            onClick={() => toggle(!show)}
+            disabled={busy || disconnected || mode === 'Connecting'}
+          >
             {show ? 'Close' : local ? 'Set up Autopilot' : 'Try Autopilot'}
             <ChevronDown size={16} />
           </button>
         )}
       </div>
-      <p>
-        OMP looks for wasted work, writes its own instruction and reruns the edit. It keeps the fix
-        only if the files match and performance improves.
-      </p>
-      {local && status.remaining > 0 && (
-        <p role="status">
-          Watching for {status.remaining} more single-task OMP{' '}
-          {status.remaining === 1 ? 'session' : 'sessions'} until{' '}
-          {new Date(status.until).toLocaleTimeString()}. Keep the local server running.
+      {disconnected ? (
+        <p role="alert">Connection lost. Status may be out of date. Retrying the local server…</p>
+      ) : status.running && current ? (
+        <>
+          <Progress
+            step={
+              current.phase === 'writing'
+                ? 1
+                : current.phase === 'checking'
+                  ? current.before.length
+                    ? 3
+                    : 0
+                  : 2
+            }
+          />
+          {local && status.startedAt && (
+            <p className="ap-foot">
+              Elapsed {duration(now - status.startedAt)} ·{' '}
+              {current.before.length + current.after.length} of 4 replays complete · Changes stay in
+              memory until verified.
+            </p>
+          )}
+        </>
+      ) : status.remaining && status.watch ? (
+        <WatchPanel
+          {...{ status, now, all, refresh, inspect }}
+          watch={status.watch}
+          project={state?.project ?? 'your project'}
+        />
+      ) : status.remaining ? (
+        <p>
+          Waiting for a new OMP edit in {state?.project}. Refresh the local app for live details.
+        </p>
+      ) : (
+        <p>
+          OMP looks for wasted work, writes its own instruction and reruns the edit. It keeps the
+          fix only if the files match and performance improves.
         </p>
       )}
       {show && !watching && (
@@ -270,6 +320,20 @@ export function Autopilot({ state, all }: { state?: Connection; all: Summary[] }
               </label>
               {local ? (
                 <>
+                  {selection.startsWith('omp-') ? (
+                    <p>
+                      Check the selected session now. OMP will run only if the original files and
+                      the completed edit can be verified.
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>This waits for a future edit.</strong> Start a fresh OMP session in{' '}
+                      <b>{state?.project}</b> after you click Start watching.{' '}
+                      {recent.length
+                        ? 'You can also select a saved edit from the list above.'
+                        : 'There are no saved single-prompt edits from a main OMP session in this index.'}
+                    </p>
+                  )}
                   <p>
                     Use a trusted project. OMP sends the task, starting files, project instructions
                     and activity counts to your configured model. Each task can use up to 13 OMP
@@ -289,7 +353,11 @@ export function Autopilot({ state, all }: { state?: Connection; all: Summary[] }
                 </p>
               )}
               <button className="fx-primary" disabled={busy} onClick={() => act('start')}>
-                {local ? 'Start Autopilot' : 'Run simulation'}
+                {local
+                  ? selection.startsWith('omp-')
+                    ? 'Replay selected edit'
+                    : 'Start watching'
+                  : 'Run simulation'}
                 <ArrowRight size={16} />
               </button>
             </>

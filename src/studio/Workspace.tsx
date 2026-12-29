@@ -739,7 +739,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11.2 11.2 0 0 1 5.8 0C17.2 5 18.2 5.3 18.2 5.3c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z" />
             </svg>
-            GitHub <small>v0.5.0</small>
+            GitHub <small>v0.5.1</small>
           </a>
         </div>
       </div>
@@ -866,7 +866,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                 </div>
                 {current[0] === 'experiments' && (
                   <>
-                    <Autopilot state={fix.state} all={all} />
+                    <Autopilot state={fix.state} all={all} refresh={refresh} inspect={inspect} />
                     <Managed fix={fix} />
                   </>
                 )}

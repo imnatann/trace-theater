@@ -207,6 +207,21 @@ test('watch only processes new completed sessions once and stops at the chosen l
       tools: [{ name: 'edit' }],
     } as (typeof lib.state.sessions)[number],
   ]
+  const sample = lib.state.sessions[0]
+  lib.state.sessions.push(
+    { ...sample, id: 'omp-old', started: clock - 5000, ended: clock - 2500 },
+    { ...sample, id: 'omp-linked', parent: 'omp-old' },
+    { ...sample, id: 'omp-multi', messages: 2 },
+    { ...sample, id: 'omp-read', tools: [] },
+    { ...sample, id: 'codex-other' },
+  )
+  const monitor = (await watch.status()).watch!
+  assert.deepEqual(monitor.counts, { child: 1, multiple: 1, empty: 0, readOnly: 1, edits: 2 })
+  assert.equal(monitor.newCount, 4)
+  assert.equal(monitor.total, 5)
+  assert.equal(monitor.fresh.edits, 1)
+  assert.equal(monitor.settlingUntil, clock + 60001)
+  assert.equal(monitor.ready, undefined)
   watch.tick()
   assert.equal(visited.length, 0)
   t.mock.method(Date, 'now', () => clock + 120000)

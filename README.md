@@ -11,9 +11,17 @@
 [Try the simulation](https://imnatann.github.io/trace-theater/#experiments) to see how a win and a rollback look. The hosted demo uses synthetic measurements.
 
 1. Install Node.js 22 or newer and sign in to [OMP](https://github.com/can1357/oh-my-pi). Download the local app above. In a trusted project, run `node trace-theater.mjs --repo .` and open the printed URL. Use the full path to the download if it's elsewhere.
-2. Open **Agent fixes → Set up Autopilot**. Pick a previous OMP edit or watch the next one or three. Select **Start Autopilot** once. Monitoring runs in the local server even if you close the tab. It stops taking tasks after one hour or the chosen number of attempts. **Stop** also cancels an in-progress experiment.
+2. Open **Agent fixes → Set up Autopilot**. Pick a previous OMP edit or watch the next one or three. Select **Replay selected edit** to check a saved task or **Start watching** to wait for a new one. Monitoring runs in the local server even if you close the tab. It stops taking tasks after one hour or the chosen number of attempts. Use **Stop watching** to end the watch or **Stop replay** to cancel an experiment.
 3. For a first try, give OMP a short, single-message edit to an existing source file in the project root. Leave the result in place. The server scans every minute and waits for a minute of inactivity. A skipped session uses one attempt.
 4. Return to **Agent fixes** to see the proposed instruction, measurements and decision. A winner replaces just the Autopilot block in `AGENTS.md`. Start a fresh OMP session to use it. **Remove instruction** deletes the current managed block. History resets on server restart, while a saved instruction stays in the project.
+
+### Why is Autopilot waiting?
+
+**Watching** means the server is looking for a new OMP edit. It starts no model calls until a matching task passes the file checks. **Session check** shows how many sessions were indexed and how many are new. Earlier sessions, subagent work and conversations with multiple prompts do not trigger the watch. **Check now** refreshes the index. It does not bypass the quiet period. Use **View session** to inspect a past failure or repeat while you wait.
+
+**Working** means Autopilot has picked a task. Follow the highlighted step and replay count to see what it is checking. The final report explains why the instruction was kept, skipped or discarded.
+
+![Autopilot waiting for a new edit in a sample project](docs/watching.jpg)
 
 ### What counts as a win?
 

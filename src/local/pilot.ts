@@ -2,6 +2,7 @@ import type { Library } from './library.ts'
 import { replayTask } from './replay.ts'
 import { evolve, type Report } from './evolve.ts'
 import { readSlot, writeSlot } from './slot.ts'
+import { watchSummary, watchWindow } from '../studio/monitor.ts'
 import { FixError } from './fixes.ts'
 
 export interface Status {
@@ -11,6 +12,8 @@ export interface Status {
   active: string | null
   history: Report[]
   warning: string
+  watch?: ReturnType<typeof watchSummary> & { since: number; updated: number; scanning: boolean }
+  startedAt?: number
 }
 export function pilot(lib: Library, execute = evolve) {
   let remaining = 0,
@@ -20,7 +23,8 @@ export function pilot(lib: Library, execute = evolve) {
   let warning = ''
   const history: Report[] = []
   const seen = new Set<string>()
-  let changing = false
+  let changing = false,
+    startedAt = 0
   async function status(): Promise<Status> {
     let active = null,
       problem = ''
@@ -30,7 +34,24 @@ export function pilot(lib: Library, execute = evolve) {
       } catch {
         problem = 'Cannot verify the managed instruction. Check AGENTS.md.'
       }
-    return { remaining, running: !!controller, until, history, active, warning: problem || warning }
+    const watch = remaining
+      ? {
+          ...watchSummary(lib.state.sessions, since, Date.now(), seen),
+          since,
+          updated: lib.state.updated,
+          scanning: lib.state.scanning,
+        }
+      : undefined
+    return {
+      watch,
+      startedAt,
+      remaining,
+      running: !!controller,
+      until,
+      history,
+      active,
+      warning: problem || warning,
+    }
   }
   function stop() {
     remaining = 0
@@ -40,6 +61,7 @@ export function pilot(lib: Library, execute = evolve) {
   function begin(id: string) {
     const ac = new AbortController()
     controller = ac
+    startedAt = Date.now()
     remaining = Math.max(0, remaining - 1)
     seen.add(id)
     const row: Report = {
@@ -71,20 +93,10 @@ export function pilot(lib: Library, execute = evolve) {
       warning = 'Monitoring ended after one hour.'
     }
     if (!remaining || controller || changing || lib.state.scanning) return
-    const candidate = lib.state.sessions.find(
-      (s) =>
-        s.id.startsWith('omp-') &&
-        !s.parent &&
-        s.started >= since &&
-        s.started <= Date.now() &&
-        s.ended < Date.now() - 60000 &&
-        s.messages === 1 &&
-        s.tools.some((t) => ['edit', 'write'].includes(t.name)) &&
-        !seen.has(s.id),
-    )
-    if (candidate) begin(candidate.id)
+    const { ready } = watchSummary(lib.state.sessions, since, Date.now(), seen)
+    if (ready) begin(ready)
   }
-  async function change(body: Record<string, unknown>) {
+  async function change(body: Record<string, unknown>, watchStart = Date.now()) {
     if (body.action === 'stop') {
       stop()
       return status()
@@ -102,8 +114,8 @@ export function pilot(lib: Library, execute = evolve) {
       } else if (body.action === 'watch') {
         if (body.limit !== 1 && body.limit !== 3)
           throw new FixError('Choose one or three sessions.')
-        since = Date.now()
-        until = since + 3600000
+        since = watchStart
+        until = since + watchWindow
         remaining = body.limit
       } else if (
         body.action === 'run' &&
