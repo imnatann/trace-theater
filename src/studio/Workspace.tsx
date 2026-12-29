@@ -1,3 +1,7 @@
+import { Signal, dayKey } from './Signal'
+import { Tools } from './Tools'
+import { Jump } from './Jump'
+import '@fontsource-variable/space-grotesk'
 import { Tracker, type Baseline } from './Tracker'
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react'
 import {
@@ -25,10 +29,8 @@ import {
   ChevronRight,
   Activity,
   Clock3,
-  Coins,
   Repeat2,
   CircleAlert,
-  Boxes,
   Network,
   Copy,
   Check,
@@ -46,6 +48,7 @@ import { toTrace } from './convert'
 import { SessionDetail } from './SessionDetail'
 import { ActivityChart } from './ActivityChart'
 import './studio.css'
+import './console.css'
 
 const site = 'https://github.com/imnatann/trace-theater'
 const pages = [
@@ -213,7 +216,7 @@ function SessionList({
           Compare {ids.length}/2
         </button>
       </div>
-      <div className="tt-table">
+      <div className="tt-table runs-table">
         <table>
           <thead>
             <tr>
@@ -288,14 +291,12 @@ function Breakdown({
 }: {
   rows: Summary[]
   title: string
-  group: Group
+  group: Exclude<Group, 'tools'>
   filter: (f: Filter) => void
 }) {
   const buckets = groupBy(rows, group),
-    byTool = group === 'tools',
     grouped = group === 'harness' || group === 'repo'
-  const amount = (b: Bucket) =>
-    byTool ? b.ms : group === 'overhead' ? b.tokens - b.cache : b.tokens
+  const amount = (b: Bucket) => (group === 'overhead' ? b.tokens - b.cache : b.tokens)
   if (!buckets.length)
     return <div className="tt-box tt-head">No {title.toLowerCase()} recorded</div>
   return (
@@ -304,26 +305,20 @@ function Breakdown({
         <h2>{title}</h2>
         <span>{buckets.length} total</span>
       </div>
-      <div className="tt-table">
+      <div className={'tt-table bucket-table' + (grouped ? ' grouped' : '')}>
         <table>
           <thead>
             <tr>
               <th>{title}</th>
               <th>{grouped ? 'Sessions' : 'Calls'}</th>
               <th>{grouped ? 'Active time' : 'Total time'}</th>
-              {byTool ? (
-                <>
-                  <th>Measured</th>
-                  <th>Estimated</th>
-                </>
-              ) : (
-                <>
-                  <th>Tokens</th>
-                  <th>Uncached¹</th>
-                  <th>Cached</th>
-                </>
-              )}
-              {byTool || grouped ? (
+
+              <>
+                <th>Tokens</th>
+                <th>Uncached¹</th>
+                <th>Cached</th>
+              </>
+              {grouped ? (
                 <>
                   <th>Tool errors</th>
                   <th>Repeats</th>
@@ -345,21 +340,15 @@ function Breakdown({
                 </td>
                 <td>{num(b.calls)}</td>
                 <td>{time(b.ms)}</td>
-                {byTool ? (
-                  <>
-                    <td>{time(b.measured)}</td>
-                    <td>{time(b.ms - b.measured)}</td>
-                  </>
-                ) : (
-                  <>
-                    <td title={num(b.tokens)}>{compact(b.tokens)}</td>
-                    <td title={num(b.tokens - b.cache)}>
-                      {compact(Math.max(0, b.tokens - b.cache))}
-                    </td>
-                    <td>{pct(b.cache, b.tokens)}</td>
-                  </>
-                )}
-                {byTool || grouped ? (
+
+                <>
+                  <td title={num(b.tokens)}>{compact(b.tokens)}</td>
+                  <td title={num(b.tokens - b.cache)}>
+                    {compact(Math.max(0, b.tokens - b.cache))}
+                  </td>
+                  <td>{pct(b.cache, b.tokens)}</td>
+                </>
+                {grouped ? (
                   <>
                     <td className={b.errors ? 'tt-warn' : ''}>{num(b.errors)}</td>
                     <td>{num(b.repeats)}</td>
@@ -376,9 +365,7 @@ function Breakdown({
         </table>
       </div>
       <p className="tt-note">
-        {byTool
-          ? 'Times add across calls and may overlap. Repeats match earlier arguments in the same session.'
-          : '¹ Total minus reported cache reads and writes. Select a row to see matching sessions.'}
+        ¹ Total minus reported cache reads and writes. Select a row to see matching sessions.
       </p>
     </section>
   )
@@ -465,80 +452,21 @@ function Ideas({
 
 function Overview({
   rows,
-  days,
-  until,
   filter,
   inspect,
   go,
   items,
 }: {
   rows: Summary[]
-  days: number
-  until: number
   filter: (f: Filter) => void
   inspect: (id: string, f: Finding) => void
   go: (s: string) => void
   items: Finding[]
 }) {
-  const tokens = sum(rows, (s) => s.tokens),
-    cache = sum(rows, (s) => s.cacheRead),
-    calls = sum(rows, (s) => s.calls),
-    errors = sum(rows, (s) => s.errors)
-  const models = groupBy(rows, 'models')
-  const stats = [
-    [
-      Coins,
-      'Total tokens',
-      compact(tokens),
-      pct(cache, tokens) + ' cache reads',
-      'models',
-      num(tokens),
-    ],
-    [
-      Clock3,
-      'Active time',
-      time(sum(rows, (s) => s.active)),
-      num(rows.length) + ' sessions · ' + num(rows.filter((s) => s.parent).length) + ' child',
-      'sessions',
-      'Timed activity per session, overlaps merged within each session',
-    ],
-    [
-      Terminal,
-      'Tool calls',
-      num(calls),
-      num(sum(rows, (s) => s.repeats)) + ' repeated',
-      'tools',
-      'Matching tool and arguments within a session',
-    ],
-    [
-      CircleAlert,
-      'Tool errors',
-      num(errors),
-      calls ? pct(errors, calls) + ' of calls' : 'No calls',
-      'tools',
-      'Failed tool calls',
-    ],
-  ] as const
+  const models = groupBy(rows, 'models'),
+    tokens = sum(rows, (s) => s.tokens)
   return (
     <>
-      <section className="tt-box tt-hero">
-        <div className="tt-stats">
-          {stats.map(([Icon, name, value, desc, target, info]) => (
-            <button key={name} title={info} onClick={() => go(target)}>
-              <span>
-                <Icon size={16} />
-                {name}
-              </span>
-              <b>{value}</b>
-              <small>{desc}</small>
-            </button>
-          ))}
-        </div>
-        <div className="tt-plot">
-          <h2>Token usage</h2>
-          <ActivityChart sessions={rows} days={days} until={until} />
-        </div>
-      </section>
       <div className="tt-split">
         <Ideas rows={rows} items={items} inspect={inspect} expand={() => go('experiments')} />
         <section className="tt-box tt-models">
@@ -586,12 +514,29 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
     [harness, setHarness] = useState(''),
     [range, setRange] = useState('Last 14 days'),
     [scope, setScope] = useState('')
+  const [jump, openJump] = useState(false)
+  const [day, pin] = useState<number | null>(null)
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !document.querySelector('dialog[open]')
+      ) {
+        e.preventDefault()
+        openJump(true)
+      } else if (e.key === 'Escape') toggle(false)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+  useEffect(() => pin(null), [repo, harness, scope, range])
   const [drawer, toggle] = useState(false)
   const [focus, focusOn] = useState<Filter>()
   const [initial, context] = useState<Finding>()
-  const [baseline, pin] = useState<Baseline>()
+  const [baseline, setBaseline] = useState<Baseline>()
   function track(before: Summary, focus?: Finding) {
-    pin({ before, focus, since: Date.now() })
+    setBaseline({ before, focus, since: Date.now() })
     go('experiments')
   }
   const [detail, show] = useState<Recording>()
@@ -611,6 +556,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
     reset()
     window.scrollTo(0, 0)
     if (view !== 'sessions') focusOn(undefined)
+    if (view !== 'sessions') pin(null)
   }, [view])
   function go(next: string) {
     reset()
@@ -663,7 +609,11 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
         (!harness || s.harness === harness),
     )
   }, [all, days, until, repo, harness, scope])
-  const items = useMemo(() => findings(rows), [rows])
+  const subset = useMemo(
+    () => (day === null ? rows : rows.filter((s) => dayKey(s.started) === day)),
+    [rows, day],
+  )
+  const items = useMemo(() => findings(subset), [subset])
   const current = pages.find((p) => p[0] === view) ?? pages[0]
   const detailSummary = useMemo(() => detail && summarizeSession(detail), [detail])
   const related = detail ? all.filter((s) => s.id === detail.parent || s.parent === detail.id) : []
@@ -683,20 +633,23 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
       : 'Demo data'
   return (
     <div className={'tt-shell' + (children ? ' cinema' : '') + (drawer ? ' menu-open' : '')}>
+      {jump && (
+        <Jump rows={subset} pages={pages} close={() => openJump(false)} go={go} inspect={inspect} />
+      )}
       {drawer && (
         <button className="tt-shade" aria-label="Close menu" onClick={() => toggle(false)} />
       )}
       <div className="tt-side">
         <button className="tt-brand" onClick={() => go('overview')}>
           <img width="30" height="30" src="./mark.svg" alt="" />
-          Trace Theater
+          <span>Trace Theater</span>
         </button>
         <nav aria-label="Workspace">
           {pages.map(([id, label, Icon], i) => (
             <div key={id}>
-              {[0, 5, 6].includes(i) && (
+              {[0, 2, 6].includes(i) && (
                 <div className="tt-caption">
-                  {i === 0 ? 'Workspace' : i === 5 ? 'Improve' : 'Trace viewer'}
+                  {i === 0 ? 'Workspace' : i === 2 ? 'Analysis' : 'Trace viewer'}
                 </div>
               )}
               <button aria-pressed={current[0] === id} onClick={() => go(id)} title={label}>
@@ -708,6 +661,26 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
           ))}
         </nav>
         <div className="tt-bottom">
+          <svg viewBox="0 0 196 96" aria-hidden className="tt-orbit">
+            {Array.from({ length: 29 }, (_, i) => (
+              <ellipse
+                key={i}
+                cx={56 + i * 3}
+                cy={52 - 8 * Math.sin(i * 0.17)}
+                rx="25"
+                ry="39"
+                transform={
+                  'rotate(' +
+                  (18 + i * 4.2) +
+                  ' ' +
+                  (56 + i * 3) +
+                  ' ' +
+                  (52 - 8 * Math.sin(i * 0.17)) +
+                  ')'
+                }
+              />
+            ))}
+          </svg>
           {!local && (
             <a
               className="tt-local"
@@ -724,8 +697,10 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
             Documentation
           </a>
           <a href={site} target="_blank" rel="noreferrer">
-            <GitCompareArrows size={16} />
-            GitHub <small>v0.3.0</small>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+              <path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11.2 11.2 0 0 1 5.8 0C17.2 5 18.2 5.3 18.2 5.3c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z" />
+            </svg>
+            GitHub <small>v0.3.1</small>
           </a>
         </div>
       </div>
@@ -734,10 +709,11 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
           <button className="tt-menu" aria-label="Menu" onClick={() => toggle(!drawer)}>
             <Menu size={18} />
           </button>
-          <div className="tt-crumb">
-            <Boxes size={16} /> Workspace <ChevronRight size={13} />
-            <b>{current[1]}</b>
-          </div>
+          <button className="quick" aria-label="Quick search" onClick={() => openJump(true)}>
+            <Search size={17} />
+            <span>Search workspace</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <span
             className={'tt-status' + (local && !offline ? ' live' : '')}
             title={
@@ -846,6 +822,17 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                     />
                   </div>
                 </div>
+                {(current[0] === 'tools' || current[0] === 'overview') && rows.length > 0 && (
+                  <Signal
+                    key={current[0]}
+                    tools={current[0] === 'tools'}
+                    rows={rows}
+                    days={days}
+                    until={until}
+                    pinned={day}
+                    pin={pin}
+                  />
+                )}
                 {!rows.length ? (
                   <section className="tt-box tt-head">
                     <HardDrive />
@@ -869,6 +856,11 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                   </section>
                 ) : current[0] === 'sessions' ? (
                   <>
+                    {day !== null && (
+                      <button className="tt-btn" onClick={() => pin(null)}>
+                        {new Date(day).toLocaleDateString()} <X size={14} />
+                      </button>
+                    )}
                     {focus && (
                       <button className="tt-btn" onClick={() => focusOn(undefined)}>
                         {focus.name}
@@ -877,7 +869,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                     )}
                     <SessionList
                       key={[repo, harness, range, scope, focus?.name].join(':')}
-                      rows={focus ? rows.filter((s) => matches(s, focus)) : rows}
+                      rows={focus ? subset.filter((s) => matches(s, focus)) : subset}
                       inspect={inspect}
                       compare={(ids) => void read(ids, false, true)}
                     />
@@ -890,7 +882,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                         key={baseline.since}
                         baseline={baseline}
                         all={all}
-                        stop={() => pin(undefined)}
+                        stop={() => setBaseline(undefined)}
                         compare={(ids) => void read(ids, false, true)}
                       />
                     )}
@@ -924,6 +916,10 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                         </div>
                       ))}
                     </section>
+                    <section className="tt-box tt-plot">
+                      <h2>Token usage</h2>
+                      <ActivityChart sessions={rows} days={days} until={until} />
+                    </section>
                     <Breakdown title="Models" group="models" rows={rows} filter={filter} />
                     <Breakdown
                       title="Background tasks"
@@ -933,7 +929,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                     />
                   </>
                 ) : current[0] === 'tools' ? (
-                  <Breakdown title="Tool calls" group="tools" rows={rows} filter={filter} />
+                  <Tools rows={subset} open={(name) => filter({ name, group: 'tools' })} />
                 ) : current[0] === 'harnesses' ? (
                   <>
                     <Breakdown title="Harnesses" group="harness" rows={rows} filter={filter} />
@@ -948,7 +944,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                     </div>
                   </>
                 ) : (
-                  <Overview {...{ rows, items, days, until, filter, inspect, go }} />
+                  <Overview {...{ rows: subset, items, filter, inspect, go }} />
                 )}
                 <div className="tt-foot">
                   <Activity size={14} />

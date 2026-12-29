@@ -95,7 +95,7 @@ export async function start(assets: Assets, args: string[]) {
   let port = 0
   if (args.includes('--help')) {
     console.log(
-      'Trace Theater 0.3 · node trace-theater.mjs [--omp] [--claude] [--codex] [--traces DIR] [--repo DIR] [--port N]\nDefaults to OMP only. Specify multiple sources to combine them. Repository filter uses the recorded working directory. Explicit trace directories are independent of this filter.',
+      'Trace Theater 0.3.1 · node trace-theater.mjs [--omp] [--claude] [--codex] [--traces DIR] [--repo DIR] [--port N]\nDefaults to OMP only. Specify multiple sources to combine them. Repository filter uses the recorded working directory. Explicit trace directories are independent of this filter.',
     )
     return
   }

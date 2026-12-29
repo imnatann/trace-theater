@@ -23,6 +23,14 @@ The default indexes **OMP** (oh-my-pi) across working directories and checks for
 | Track another harness writing trace files | `node trace-theater.mjs --traces ./runs` |
 | Combine OMP with a trace directory on a fixed port | `node trace-theater.mjs --omp --traces ./runs --port 4387` |
 
+## Explore activity
+
+In [Overview](https://imnatann.github.io/trace-theater/), select a metric under the chart to change the waveform. The large number shows the peak day until you hover or use the arrow keys. The numbers below cover the whole period. Switch to **Bars** to see individual days without a connecting curve.
+
+Select a day to filter the results beneath the graph. Open [Tool calls](https://imnatann.github.io/trace-theater/#tools) to search tools, isolate errors or repeats, and sort by time. Solid bars show measured time and stripes show inferred time. Use **Ctrl+K** or **Cmd+K** to find pages and sessions without searching chat text.
+
+[![Tool activity waveform and sortable breakdown](docs/tool-calls.png)](https://imnatann.github.io/trace-theater/#tools)
+
 ## Test a harness change
 
 1. Choose a repository, harness and date range. Switch to **Child agents** to isolate delegated work. **Models** ranks background tasks by tokens left after known cache reads and writes.
