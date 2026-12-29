@@ -1,0 +1,167 @@
+{
+  "id": "tr_c41d7e9a2b30",
+  "name": "Checkout recovery agent",
+  "spans": [
+    {
+      "id": "sp_checkout",
+      "name": "Checkout agent",
+      "kind": "agent",
+      "start": 0,
+      "end": 9200,
+      "status": "error",
+      "error": "Payment failed after 2 attempts",
+      "input": {
+        "order_id": "ORD-4821",
+        "amount": 148.5,
+        "currency": "USD"
+      },
+      "output": {
+        "order_status": "payment_failed",
+        "attempts": 2
+      },
+      "attributes": {
+        "agent": "checkout-recovery",
+        "workflow": "checkout",
+        "max_attempts": 2
+      }
+    },
+    {
+      "id": "sp_plan",
+      "name": "Plan recovery",
+      "kind": "llm",
+      "start": 200,
+      "end": 1300,
+      "status": "ok",
+      "parentId": "sp_checkout",
+      "input": {
+        "order_id": "ORD-4821",
+        "amount": 148.5,
+        "currency": "USD"
+      },
+      "output": {
+        "steps": [
+          "Load order",
+          "Check inventory",
+          "Charge payment",
+          "Summarize outcome"
+        ]
+      },
+      "attributes": {
+        "model": "gpt-4.1-mini",
+        "temperature": 0,
+        "prompt_tokens": 360,
+        "completion_tokens": 152
+      },
+      "tokens": 512
+    },
+    {
+      "id": "sp_load",
+      "name": "load_order",
+      "kind": "tool",
+      "start": 1500,
+      "end": 2300,
+      "status": "ok",
+      "parentId": "sp_checkout",
+      "input": {
+        "order_id": "ORD-4821"
+      },
+      "output": {
+        "items": 3,
+        "total": 148.5,
+        "status": "payment_pending"
+      },
+      "attributes": {
+        "source": "orders-db",
+        "cache": "miss"
+      }
+    },
+    {
+      "id": "sp_inventory",
+      "name": "check_inventory",
+      "kind": "tool",
+      "start": 2500,
+      "end": 3400,
+      "status": "ok",
+      "parentId": "sp_checkout",
+      "input": {
+        "skus": ["SKU-104", "SKU-219", "SKU-330"]
+      },
+      "output": {
+        "available": true,
+        "reserved": true
+      },
+      "attributes": {
+        "warehouse": "west-2",
+        "cache": "hit"
+      }
+    },
+    {
+      "id": "sp_charge",
+      "name": "charge_card",
+      "kind": "tool",
+      "start": 3700,
+      "end": 5200,
+      "status": "error",
+      "parentId": "sp_checkout",
+      "error": "502 Bad Gateway",
+      "input": {
+        "order_id": "ORD-4821",
+        "amount": 148.5,
+        "currency": "USD",
+        "payment_token": "pt_example_01"
+      },
+      "attributes": {
+        "provider": "payments.example.org",
+        "status_code": 502,
+        "attempt": 1
+      }
+    },
+    {
+      "id": "sp_charge_retry",
+      "name": "charge_card",
+      "kind": "tool",
+      "start": 5500,
+      "end": 7000,
+      "status": "error",
+      "parentId": "sp_checkout",
+      "retryOf": "sp_charge",
+      "error": "502 Bad Gateway",
+      "input": {
+        "order_id": "ORD-4821",
+        "amount": 148.5,
+        "currency": "USD",
+        "payment_token": "pt_example_01"
+      },
+      "attributes": {
+        "provider": "payments.example.org",
+        "status_code": 502,
+        "attempt": 2
+      }
+    },
+    {
+      "id": "sp_summarize",
+      "name": "Summarize failure",
+      "kind": "llm",
+      "start": 7300,
+      "end": 8800,
+      "status": "ok",
+      "parentId": "sp_checkout",
+      "input": {
+        "order_id": "ORD-4821",
+        "attempts": 2,
+        "error": "502 Bad Gateway"
+      },
+      "output": {
+        "message": "Payment gateway unavailable after 2 attempts. Order left pending.",
+        "action": "notify_customer"
+      },
+      "attributes": {
+        "model": "gpt-4.1-mini",
+        "temperature": 0,
+        "prompt_tokens": 214,
+        "completion_tokens": 104
+      },
+      "tokens": 318
+    }
+  ]
+}

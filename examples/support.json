@@ -1,0 +1,190 @@
+{
+  "id": "tr_2b7e5d9c4a18",
+  "name": "Support triage agent",
+  "spans": [
+    {
+      "id": "sp_support",
+      "name": "Support agent",
+      "kind": "agent",
+      "start": 0,
+      "end": 11200,
+      "status": "ok",
+      "input": {
+        "ticket_id": "TCK-9032",
+        "channel": "chat"
+      },
+      "output": {
+        "resolution": "refund_initiated",
+        "refund_id": "RF-5521",
+        "reply_sent": true
+      },
+      "attributes": {
+        "agent": "support-triage",
+        "workflow": "ticket-resolution",
+        "priority": "normal"
+      }
+    },
+    {
+      "id": "sp_classify",
+      "name": "Classify ticket",
+      "kind": "llm",
+      "start": 180,
+      "end": 1200,
+      "status": "ok",
+      "parentId": "sp_support",
+      "input": {
+        "message": "My order arrived damaged. I'd like a refund."
+      },
+      "output": {
+        "intent": "damaged_item",
+        "sentiment": "frustrated",
+        "priority": "normal"
+      },
+      "attributes": {
+        "model": "gpt-4.1-mini",
+        "temperature": 0,
+        "prompt_tokens": 296,
+        "completion_tokens": 92
+      },
+      "tokens": 388
+    },
+    {
+      "id": "sp_customer",
+      "name": "get_customer",
+      "kind": "tool",
+      "start": 1400,
+      "end": 2200,
+      "status": "ok",
+      "parentId": "sp_support",
+      "input": {
+        "customer_id": "CUST-2048"
+      },
+      "output": {
+        "name": "Jordan Lee",
+        "tier": "standard",
+        "orders": 3
+      },
+      "attributes": {
+        "source": "crm.example.org",
+        "cache": "miss"
+      }
+    },
+    {
+      "id": "sp_kb",
+      "name": "Search help center",
+      "kind": "retrieval",
+      "start": 2400,
+      "end": 3600,
+      "status": "ok",
+      "parentId": "sp_support",
+      "input": {
+        "query": "damaged item refund policy",
+        "top_k": 3
+      },
+      "output": [
+        {
+          "id": "doc_refund_01",
+          "title": "Refund policy",
+          "score": 0.91
+        },
+        {
+          "id": "doc_damaged_02",
+          "title": "Damaged items",
+          "score": 0.87
+        }
+      ],
+      "attributes": {
+        "index": "support-kb",
+        "matches": 3
+      }
+    },
+    {
+      "id": "sp_order",
+      "name": "lookup_order",
+      "kind": "tool",
+      "start": 3800,
+      "end": 4800,
+      "status": "ok",
+      "parentId": "sp_support",
+      "input": {
+        "order_id": "ORD-7712"
+      },
+      "output": {
+        "status": "delivered",
+        "delivered_at": "2026-12-27",
+        "total": 64
+      },
+      "attributes": {
+        "source": "orders-db",
+        "cache": "hit"
+      }
+    },
+    {
+      "id": "sp_draft",
+      "name": "Draft response",
+      "kind": "llm",
+      "start": 5100,
+      "end": 7900,
+      "status": "ok",
+      "parentId": "sp_support",
+      "input": {
+        "ticket_id": "TCK-9032",
+        "intent": "damaged_item",
+        "order_status": "delivered"
+      },
+      "output": {
+        "reply": "I'm sorry your order arrived damaged. I've issued a full refund of $64.00; it should appear in 3–5 business days."
+      },
+      "attributes": {
+        "model": "gpt-4.1",
+        "temperature": 0.3,
+        "prompt_tokens": 438,
+        "completion_tokens": 174
+      },
+      "tokens": 612
+    },
+    {
+      "id": "sp_refund",
+      "name": "issue_refund",
+      "kind": "tool",
+      "start": 8100,
+      "end": 9200,
+      "status": "ok",
+      "parentId": "sp_support",
+      "input": {
+        "order_id": "ORD-7712",
+        "amount": 64,
+        "currency": "USD",
+        "reason": "damaged_item"
+      },
+      "output": {
+        "refund_id": "RF-5521",
+        "status": "processing"
+      },
+      "attributes": {
+        "provider": "payments.example.org",
+        "status_code": 200
+      }
+    },
+    {
+      "id": "sp_reply",
+      "name": "send_reply",
+      "kind": "tool",
+      "start": 9400,
+      "end": 10400,
+      "status": "ok",
+      "parentId": "sp_support",
+      "input": {
+        "ticket_id": "TCK-9032",
+        "message": "I'm sorry your order arrived damaged. I've issued a full refund of $64.00; it should appear in 3–5 business days."
+      },
+      "output": {
+        "delivered": true
+      },
+      "attributes": {
+        "channel": "chat",
+        "status_code": 200
+      }
+    }
+  ]
+}
