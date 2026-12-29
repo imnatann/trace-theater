@@ -1,21 +1,42 @@
 # Trace Theater
 
-**See where your coding agent repeated work, let OMP make a small fix, and check the next run.** Open the demo and choose **Try agent fix** to follow a cart bug through three identical test calls. The example uses synthetic sessions.
+**Let your coding agent fix its own workflow.** Trace Theater spots repeated work in OMP sessions, asks OMP to write a project instruction, and replays the edit to test it. If a run gets worse, the project keeps its previous instructions.
 
 [**Explore the dashboard**](https://imnatann.github.io/trace-theater/) · [Download the local app](https://github.com/imnatann/trace-theater/releases/latest/download/trace-theater.mjs) · [Compare runs](https://imnatann.github.io/trace-theater/#compare) · [Trace format](docs/format.md)
 
-[![Interactive activity dashboard showing synthetic sessions, token usage and model breakdown](docs/overview.png)](https://imnatann.github.io/trace-theater/)
+[![Autopilot rejects a simulated fix that saved tokens but took longer](docs/autopilot.png)](https://imnatann.github.io/trace-theater/#experiments)
 
-## Let OMP fix a project
+## Run Autopilot with OMP
+
+[Try the simulation](https://imnatann.github.io/trace-theater/#experiments) to see how a win and a rollback look. The hosted demo uses synthetic measurements.
+
+1. Install Node.js 22 or newer and sign in to [OMP](https://github.com/can1357/oh-my-pi). Download the local app above. In a trusted project, run `node trace-theater.mjs --repo .` and open the printed URL. Use the full path to the download if it's elsewhere.
+2. Open **Agent fixes → Set up Autopilot**. Pick a previous OMP edit or watch the next one or three. Select **Start Autopilot** once. Monitoring runs in the local server even if you close the tab. It stops taking tasks after one hour or the chosen number of attempts. **Stop** also cancels an in-progress experiment.
+3. For a first try, give OMP a short, single-message edit to an existing source file in the project root. Leave the result in place. The server scans every minute and waits for a minute of inactivity. A skipped session uses one attempt.
+4. Return to **Agent fixes** to see the proposed instruction, measurements and decision. A winner replaces just the Autopilot block in `AGENTS.md`. Start a fresh OMP session to use it. **Remove instruction** deletes the current managed block. History resets on server restart, while a saved instruction stays in the project.
+
+### What counts as a win?
+
+OMP gets a summary of the original tool calls and writes a new instruction in its own words. It can decline. Trace Theater reconstructs the starting files from OMP's saved changes and replays the original prompt using an in-memory read/edit workspace. The model has up to three actions per run and never receives the reference output. The first pair runs current instructions first, then the proposed version. The second reverses the order.
+
+- Every run must match the completed files byte for byte. A regression in time, tokens, reported cost or errors in either pair discards the candidate early. Across both pairs, at least one total must improve by 5% or errors must drop. All-zero pricing is labeled unpriced. Inconsistent cost coverage or a model switch invalidates the comparison.
+- The candidate stays in memory until verification succeeds. A failed experiment leaves the previous instruction in place. The app rechecks the session, recorded edits and instructions before saving. It never commits anything.
+- **Scope** is currently top-level OMP tasks with one short text prompt and one to four small, existing source or documentation files with saved starting snapshots. The session must have run at the selected project root and the completed edits must still be present. Replay cannot run shell commands, access other project files or run your test suite. A win measures that specific replay. It does not establish that the original change was correct or that every future task will improve.
+
+### Data and cost
+
+Autopilot starts off. Enabling it allows OMP to send activity summaries, the task, relative paths, starting file contents, replay actions and project instructions to your configured model provider. Only enable it for projects you can share with that provider. Checks for common secrets are incomplete. Each attempt can start up to 13 OMP turns plus provider retries. Each invocation requests a $0.25 OMP spending limit, which depends on available pricing and can be exceeded by in-flight requests.
+
+## Review a guided fix instead
 
 A harness is the app running your coding agent. Trace Theater can use your signed-in [OMP](https://github.com/can1357/oh-my-pi) CLI to analyze a run. It can update the instructions that OMP, Codex CLI or Claude Code reads on the next task. No hand editing is required.
 
 1. Use Node.js 22 or newer and a current OMP CLI on your PATH. [Download the local app](https://github.com/imnatann/trace-theater/releases/latest/download/trace-theater.mjs). In a trusted project folder, run `node trace-theater.mjs --repo .` and open the local URL it prints. Use the full path to the download if it's elsewhere.
 2. Open **Review agent fix**. Check the evidence, the target filename and the possible instruction. **Analyze & apply with OMP** starts one model request workflow. OMP may decline when the evidence is weak.
 3. If OMP selects an instruction, Trace Theater adds just that marked block to the chosen project's `AGENTS.md` (OMP and Codex) or `CLAUDE.md` (Claude Code). The file is created if missing. Existing instructions stay in place. **Agent fixes → Undo** removes the unchanged block, even after a restart.
-4. Start a new session on the same task. **Agent fixes** watches for the next matching run while this tab is open. Confirm both runs produced the right result before keeping the fix. The app never replays the original task automatically.
+4. Start a new session on the same task. **Agent fixes** watches for the next matching run while this tab is open. Confirm both runs produced the right result before keeping the fix. Guided fixes leave the rerun to you.
 
-The analyzer is OMP for all three sources. Add `--omp --claude --codex` to index all three. The local CLI was tested with OMP 19.8.6. Only use a trusted local installation. OMP runs with tools, context files, skills, rules and session saving disabled. Trace Theater sends counts, timing, tool categories and repeat/error flags to the configured model. It excludes chat, tool arguments, raw names, paths and project file contents from the analysis prompt. The configured provider can charge for this request. Model explanations are displayed only. Only listed rules can be written. No commits, global configuration changes or changes to imported traces.
+Guided fixes use OMP to analyze all three sources. Add `--omp --claude --codex` to index all three. The local CLI was tested with OMP 19.8.6. Only use a trusted local installation. OMP runs with tools, context files, skills, rules and session saving disabled. For guided fixes, Trace Theater sends counts, timing, tool categories and repeat/error flags to the configured model. It excludes chat, tool arguments, raw names, paths and project file contents from the analysis prompt. The configured provider can charge for this request. Model explanations are displayed only. Guided fixes can only write listed rules. No commits, global configuration changes or changes to imported traces.
 
 ![Review the three test calls and the proposed instruction](docs/agent-fix.png)
 
@@ -37,6 +58,8 @@ The default indexes **OMP** (oh-my-pi) across working directories and checks for
 | Combine OMP with a trace directory on a fixed port | `node trace-theater.mjs --omp --traces ./runs --port 4387` |
 
 ## Explore activity
+
+[![Interactive activity dashboard showing synthetic sessions, token usage and model breakdown](docs/overview.png)](https://imnatann.github.io/trace-theater/)
 
 In [Overview](https://imnatann.github.io/trace-theater/), select a metric under the chart to change the waveform. The large number shows the peak day until you hover or use the arrow keys. The numbers below cover the whole period. Switch to **Bars** to see individual days without a connecting curve.
 
@@ -70,7 +93,7 @@ The watched directory uses file modification time for the run date and leaf span
 - **Tokens** include cache reads and writes. Fresh volume is the total less known cache traffic. Background usage is a subset of the total. Missing cache breakdowns can overstate fresh volume. OMP zero-dollar placeholders are treated as unknown. A token count alone cannot tell you the bill.
 - **Repeats** match a tool and arguments within a session. Polling and checking a file after an edit can both be useful. A failure means the log marked an error. Findings are leads to inspect.
 - **Coverage** depends on the log version. OMP reads `~/.omp/agent/sessions`, Claude Code reads `~/.claude/projects`, and Codex CLI reads `~/.codex/sessions`. The latter two adapters are experimental and tested with fixtures. Source flags replace the default. `--repo` filters recorded working directories, while explicit trace directories are independent. Folders with the same final name share a label. Files over 96 MiB, symlinks, empty sessions and unrecognized files are skipped.
-- **Privacy**. The local server listens on 127.0.0.1. Anyone with access to the loopback app on the same machine can view the selected data. Run it on a trusted computer and keep the port private. Chat snippets are fetched only when you select **Show chat text**. They can contain sensitive information. Replays made from indexed sessions omit chat, tool arguments, tool outputs and thinking. Metadata such as names and IDs can still identify a project.
+- **Privacy**. The local server listens on 127.0.0.1. Anyone with access to the loopback app on the same machine can view the selected data. Run it on a trusted computer and keep the port private. The dashboard fetches chat snippets when you select **Show chat text**. They can contain sensitive information. Autopilot sends task data to your model as described above. Trace viewer exports from indexed sessions omit chat, tool arguments, tool outputs and thinking. Metadata such as names and IDs can still identify a project.
 
 ## Find the slower call in a faster run
 

@@ -33,7 +33,7 @@ const keys = Object.keys(rules) as Rule[]
 const message = 'The instructions changed. Refresh and try again.'
 const isMissing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT'
 
-async function read(file: string) {
+export async function read(file: string) {
   try {
     const stat = await lstat(file)
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024)
@@ -74,12 +74,25 @@ async function update(file: string, rule: Rule, undo: boolean, expected?: string
     const next = keys.find((k) => text.includes(block(k, false)))
     if (next) text = text.replace(block(next, false), block(next, true))
   }
+  return replaceFile(file, before, text, undo && create && !text)
+}
+export async function replaceFile(
+  file: string,
+  before: Awaited<ReturnType<typeof read>>,
+  text: string,
+  remove = false,
+  signal?: AbortSignal,
+) {
+  if (Buffer.byteLength(text) > 1024 * 1024)
+    throw new FixError('Instruction file exceeds the size limit.')
+  signal?.throwIfAborted()
   if (!before) return writeFile(file, text, { flag: 'wx', mode: 0o600 })
   const tmp = file + '.' + randomUUID() + '.tmp'
   try {
     await writeFile(tmp, text, { flag: 'wx', mode: before.mode & 0o777 })
-    if ((await read(file))?.text !== orig) throw new FixError(message)
-    if (undo && create && !text) return await unlink(file)
+    if ((await read(file))?.text !== before.text) throw new FixError(message)
+    signal?.throwIfAborted()
+    if (remove && !text) return await unlink(file)
     await rename(tmp, file)
   } finally {
     await unlink(tmp).catch(() => {})
@@ -99,6 +112,14 @@ async function executable() {
   }
 }
 export async function runOmp(prompt: string) {
+  return invokeOmp(prompt)
+}
+export async function invokeOmp(
+  prompt: string,
+  signal?: AbortSignal,
+  events = false,
+  model?: string,
+) {
   const exe = await executable()
   if (!exe) throw new FixError('Install OMP and sign in, then restart Trace Theater.')
   const cwd = await mkdtemp(join(tmpdir(), 'tt-analysis-'))
@@ -108,6 +129,8 @@ export async function runOmp(prompt: string) {
         exe,
         [
           '-p',
+          ...(model ? ['--model', model] : []),
+          ...(events ? ['--mode', 'json'] : []),
           '--no-tools',
           '--no-session',
           '--no-context-files',
@@ -116,11 +139,18 @@ export async function runOmp(prompt: string) {
           '--no-title',
           '--offline',
           '--max-time',
-          '60s',
+          events ? '100s' : '60s',
           '--max-cost',
           '0.25',
         ],
-        { cwd, windowsHide: true, timeout: 75000, maxBuffer: 65536, encoding: 'utf8' },
+        {
+          cwd,
+          windowsHide: true,
+          signal,
+          timeout: events ? 115000 : 75000,
+          maxBuffer: events ? 8388608 : 65536,
+          encoding: 'utf8',
+        },
         (error, out) => {
           if (error)
             bad(
@@ -139,7 +169,7 @@ export async function runOmp(prompt: string) {
   }
 }
 
-function category(name: string) {
+export function category(name: string) {
   if (/^(read|grep|search|find|list|ls|glob|read_file|file_search)$/i.test(name)) return 'lookup'
   if (/^(test|tests|test_runner|run_tests|pytest)$/i.test(name)) return 'test'
   if (/^(edit|write|patch|apply_patch|write_file)$/i.test(name)) return 'edit'

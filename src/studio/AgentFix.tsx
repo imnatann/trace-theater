@@ -197,18 +197,17 @@ export function Managed({ fix }: { fix: Fixes }) {
         <Bot size={23} />
         <strong>
           {!local
-            ? 'Demo mode'
+            ? 'Guided fixes'
             : state?.project && state.available
-              ? 'OMP ready · ' + state.project
+              ? 'Guided fixes · ' + state.project
               : 'Connect OMP'}
         </strong>
       </div>
       <p>
         {!local
-          ? 'Try a simulated fix here. No model runs or files change. '
-          : 'Choose a session below. '}
-        OMP checks what happened and can add one instruction for the next run. Undo it here at any
-        time.
+          ? 'Prefer to review each change? Try a guided fix below. '
+          : 'Choose a session below to review a fix first. '}
+        You decide when to apply it and when to rerun the task.
       </p>
       {(!local || !state?.project || !state.available) && (
         <details open={local}>

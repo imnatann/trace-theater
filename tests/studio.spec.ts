@@ -117,3 +117,27 @@ test('demo can simulate a project change, compare the paired runs and undo witho
   await expect(page.getByRole('heading', { name: 'Compare runs' })).toBeVisible()
   expect(api).toEqual([])
 })
+
+test('Autopilot simulates a rollback and a win on mobile without calling a local agent', async ({
+  page,
+}) => {
+  const api: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/api/')) api.push(r.url())
+  })
+  await page.setViewportSize({ width: 375, height: 810 })
+  await page.goto('./#experiments')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('Try Autopilot')
+  await click('Run simulation')
+  await expect(page.locator('.ap-report.reverted')).toContainText('+8.8%')
+  await expect(page.locator('.ap-active')).toHaveCount(0)
+  await click('Try Autopilot')
+  await page.getByLabel('Choose an example').selectOption('fast')
+  await click('Run simulation')
+  await expect(page.locator('.ap-report.kept')).toContainText('Pair 2')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+  await click('Remove instruction')
+  await expect(page.locator('.ap-active')).toHaveCount(0)
+  expect(api).toEqual([])
+})
