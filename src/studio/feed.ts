@@ -6,7 +6,7 @@ import type { Recording, IndexData } from './data'
 const token = document.querySelector<HTMLMetaElement>('meta[name="tt-local"]')?.content
 export const local = !!token
 const samples = local ? [] : demos(Date.now())
-const headers = { 'X-Trace-Theater': token ?? '' }
+export const headers = { 'X-Trace-Theater': token ?? '' }
 const empty: IndexData = {
   sessions: samples.map(summarizeSession).sort((a, b) => b.started - a.started),
   updated: local ? 0 : Date.now(),

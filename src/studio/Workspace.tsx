@@ -49,6 +49,8 @@ import { SessionDetail } from './SessionDetail'
 import { ActivityChart } from './ActivityChart'
 import './studio.css'
 import './console.css'
+import { useFixes, FixDialog, FocusFix, Managed, type Review } from './AgentFix'
+import { headline } from './fixes'
 
 const site = 'https://github.com/imnatann/trace-theater'
 const pages = [
@@ -57,7 +59,7 @@ const pages = [
   ['models', 'Models', Cpu],
   ['tools', 'Tool calls', Terminal],
   ['harnesses', 'Harnesses', Workflow],
-  ['experiments', 'Experiments', FlaskConical],
+  ['experiments', 'Agent fixes', FlaskConical],
   ['replay', 'Replay', Play],
   ['compare', 'Compare', GitCompareArrows],
 ] as const
@@ -376,11 +378,13 @@ function Ideas({
   rows,
   inspect,
   expand,
+  review,
   track,
 }: {
   items: Finding[]
   rows: Summary[]
   inspect: (id: string, f: Finding) => void
+  review?: Review
   track?: (f: Finding) => void
   expand?: () => void
 }) {
@@ -398,7 +402,7 @@ function Ideas({
   return (
     <section className="tt-box tt-ideas">
       <div className="tt-head">
-        <h2>{expand ? 'What to investigate' : 'Suggested experiments'}</h2>
+        <h2>{expand ? 'Where to start' : 'Sessions worth checking'}</h2>
         {expand && (
           <button className="tt-link" onClick={expand}>
             View all <ArrowRight size={14} />
@@ -409,6 +413,8 @@ function Ideas({
         <p className="tt-note">No signals in these sessions. Try a wider date range.</p>
       )}
       {items.slice(0, expand ? 3 : items.length).map((f) => {
+        const session = rows.find((s) => s.id === f.sessionId)!
+        const info = headline(f, session)
         const Icon = {
           failures: CircleAlert,
           repeats: Repeat2,
@@ -423,15 +429,20 @@ function Ideas({
                 <Icon size={17} />
               </i>
               <span>
-                <strong>{f.title}</strong>
-                <small>{f.evidence}</small>
+                <strong>{info.title}</strong>
+                <small>
+                  {session.repo} · {session.harness} · {stamp(session.started)}
+                </small>
               </span>
               <ChevronRight size={16} />
             </button>
             {!expand && (
               <div className="tt-test">
-                <p>{f.action}</p>
-                <button className="tt-btn hot" onClick={() => track?.(f)}>
+                <p>{info.why}</p>
+                <button className="fx-primary" onClick={() => review?.(session, f)}>
+                  {local ? 'Review agent fix' : 'Try agent fix'} <ArrowRight size={14} />
+                </button>
+                <button className="tt-btn" onClick={() => track?.(f)}>
                   Set baseline
                 </button>
                 <button className="tt-btn" onClick={() => copy(f)}>
@@ -510,6 +521,7 @@ function Overview({
 
 export function Workspace({ view, navigate, play, theme, help, open, dark, children }: Props) {
   const { index, refresh, offline } = useFeed()
+  const fix = useFixes()
   const [repo, setRepo] = useState(''),
     [harness, setHarness] = useState(''),
     [range, setRange] = useState('Last 14 days'),
@@ -539,6 +551,11 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
     setBaseline({ before, focus, since: Date.now() })
     go('experiments')
   }
+  useEffect(() => {
+    if (fix.picked && fix.result && fix.result.rule !== 'skip') {
+      setBaseline({ before: fix.picked.s, focus: fix.picked.f, since: Date.now() })
+    }
+  }, [fix.result, fix.picked])
   const [detail, show] = useState<Recording>()
   const [revealed, reveal] = useState(false)
   const [error, warn] = useState(''),
@@ -614,8 +631,20 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
     [rows, day],
   )
   const items = useMemo(() => findings(subset), [subset])
+  const sample = subset.find((s) => s.id === 'demo-cart-before')
+  const best =
+    (sample && findings([sample]).find((f) => f.kind === 'repeats')) ??
+    items.find((f) => f.kind === 'repeats') ??
+    items.find((f) => f.kind === 'failures') ??
+    items[0]
+  const selected = best && subset.find((s) => s.id === best.sessionId)
   const current = pages.find((p) => p[0] === view) ?? pages[0]
   const detailSummary = useMemo(() => detail && summarizeSession(detail), [detail])
+  const sessionItems = detailSummary ? findings([detailSummary]) : []
+  const detailFinding =
+    initial ??
+    sessionItems.find((f) => f.kind === 'failures' || f.kind === 'repeats') ??
+    sessionItems[0]
   const related = detail ? all.filter((s) => s.id === detail.parent || s.parent === detail.id) : []
   const totals = [
     ['Fresh input', sum(rows, (s) => s.input)],
@@ -633,6 +662,15 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
       : 'Demo data'
   return (
     <div className={'tt-shell' + (children ? ' cinema' : '') + (drawer ? ' menu-open' : '')}>
+      {fix.picked && (
+        <FixDialog
+          fix={fix}
+          watch={(s, f) => {
+            if (baseline?.before.id === s.id) go('experiments')
+            else track(s, f)
+          }}
+        />
+      )}
       {jump && (
         <Jump rows={subset} pages={pages} close={() => openJump(false)} go={go} inspect={inspect} />
       )}
@@ -700,7 +738,7 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11.2 11.2 0 0 1 5.8 0C17.2 5 18.2 5.3 18.2 5.3c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z" />
             </svg>
-            GitHub <small>v0.3.1</small>
+            GitHub <small>v0.4.0</small>
           </a>
         </div>
       </div>
@@ -754,6 +792,9 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
             {busy && <span role="status">Loading session…</span>}
             {detail && detailSummary ? (
               <>
+                {detailFinding && (
+                  <FocusFix s={detailSummary} f={detailFinding} review={fix.review} />
+                )}
                 <SessionDetail
                   key={detail.id}
                   initial={initial}
@@ -822,6 +863,28 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                     />
                   </div>
                 </div>
+                {current[0] === 'experiments' && <Managed fix={fix} />}
+                {['tools', 'overview'].includes(current[0]) && best && selected && (
+                  <FocusFix s={selected} f={best} review={fix.review} />
+                )}
+                {current[0] === 'sessions' && (
+                  <p className="fx-hint">
+                    Each row is one conversation with your coding agent. Open a row to see what it
+                    did, or select two to compare.
+                  </p>
+                )}
+                {current[0] === 'models' && (
+                  <p className="fx-hint">
+                    Tokens measure how much text the model handles. Cached tokens come from earlier
+                    work and can cost less.
+                  </p>
+                )}
+                {current[0] === 'harnesses' && (
+                  <p className="fx-hint">
+                    A harness is the app that runs your coding agent, such as OMP, Claude Code or
+                    Codex CLI.
+                  </p>
+                )}
                 {(current[0] === 'tools' || current[0] === 'overview') && rows.length > 0 && (
                   <Signal
                     key={current[0]}
@@ -832,6 +895,18 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                     pinned={day}
                     pin={pin}
                   />
+                )}
+                {current[0] === 'overview' && rows.length > 0 && (
+                  <p className="fx-hint">
+                    Tokens measure how much text your agent processes. Choose a metric, then select
+                    a day on the chart to see what happened.
+                  </p>
+                )}
+                {current[0] === 'tools' && rows.length > 0 && (
+                  <p className="fx-hint">
+                    Tool calls are actions like reading a file or running a test. Select a row to
+                    find the sessions that used it.
+                  </p>
                 )}
                 {!rows.length ? (
                   <section className="tt-box tt-head">
@@ -886,15 +961,8 @@ export function Workspace({ view, navigate, play, theme, help, open, dark, child
                         compare={(ids) => void read(ids, false, true)}
                       />
                     )}
-                    <div className="tt-help">
-                      Pick one change. Copy its baseline, rerun the same task, then select both runs
-                      in{' '}
-                      <button className="tt-link" onClick={() => go('sessions')}>
-                        Sessions
-                      </button>{' '}
-                      to compare. You control every harness change.
-                    </div>
                     <Ideas
+                      review={fix.review}
                       items={items}
                       rows={rows}
                       inspect={inspect}

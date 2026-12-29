@@ -1,12 +1,25 @@
 # Trace Theater
 
-**Find the calls that make your coding agent slow or expensive.** Trace Theater reads local session logs, separates cache hits from new tokens, and takes you from a spike in usage to the calls behind it. Pick a baseline and check whether your next harness change helped.
+**See where your coding agent repeated work, let OMP make a small fix, and check the next run.** Open the demo and choose **Try agent fix** to follow a cart bug through three identical test calls. The example uses synthetic sessions.
 
 [**Explore the dashboard**](https://imnatann.github.io/trace-theater/) · [Download the local app](https://github.com/imnatann/trace-theater/releases/latest/download/trace-theater.mjs) · [Compare runs](https://imnatann.github.io/trace-theater/#compare) · [Trace format](docs/format.md)
 
 [![Interactive activity dashboard showing synthetic sessions, token usage and model breakdown](docs/overview.png)](https://imnatann.github.io/trace-theater/)
 
-## See your own sessions
+## Let OMP fix a project
+
+A harness is the app running your coding agent. Trace Theater can use your signed-in [OMP](https://github.com/can1357/oh-my-pi) CLI to analyze a run. It can update the instructions that OMP, Codex CLI or Claude Code reads on the next task. No hand editing is required.
+
+1. Use Node.js 22 or newer and a current OMP CLI on your PATH. [Download the local app](https://github.com/imnatann/trace-theater/releases/latest/download/trace-theater.mjs). In a trusted project folder, run `node trace-theater.mjs --repo .` and open the local URL it prints. Use the full path to the download if it's elsewhere.
+2. Open **Review agent fix**. Check the evidence, the target filename and the possible instruction. **Analyze & apply with OMP** starts one model request workflow. OMP may decline when the evidence is weak.
+3. If OMP selects an instruction, Trace Theater adds just that marked block to the chosen project's `AGENTS.md` (OMP and Codex) or `CLAUDE.md` (Claude Code). The file is created if missing. Existing instructions stay in place. **Agent fixes → Undo** removes the unchanged block, even after a restart.
+4. Start a new session on the same task. **Agent fixes** watches for the next matching run while this tab is open. Confirm both runs produced the right result before keeping the fix. The app never replays the original task automatically.
+
+The analyzer is OMP for all three sources. Add `--omp --claude --codex` to index all three. The local CLI was tested with OMP 19.8.6. Only use a trusted local installation. OMP runs with tools, context files, skills, rules and session saving disabled. Trace Theater sends counts, timing, tool categories and repeat/error flags to the configured model. It excludes chat, tool arguments, raw names, paths and project file contents from the analysis prompt. The configured provider can charge for this request. Model explanations are displayed only. Only listed rules can be written. No commits, global configuration changes or changes to imported traces.
+
+![Review the three test calls and the proposed instruction](docs/agent-fix.png)
+
+## Browse sessions without enabling fixes
 
 Download [trace-theater.mjs](https://github.com/imnatann/trace-theater/releases/latest/download/trace-theater.mjs) and run it with Node.js 22 or newer. It includes the interface, server and fonts. Open the loopback URL printed in the terminal.
 
@@ -31,14 +44,11 @@ Select a day to filter the results beneath the graph. Open [Tool calls](https://
 
 [![Tool activity waveform and sortable breakdown](docs/tool-calls.png)](https://imnatann.github.io/trace-theater/#tools)
 
-## Test a harness change
+## Compare changes yourself
 
-1. Choose a repository, harness and date range. Switch to **Child agents** to isolate delegated work. **Models** ranks background tasks by tokens left after known cache reads and writes.
-2. Open a finding. A slow tool opens its longest calls first. An error opens the failures. Check the exact timing and token breakdown by expanding a row. Use **Clear filters** to see surrounding turns.
-3. Choose **Set baseline** on a completed session. **Experiments** watches for new runs with the same repository label, harness and top-level or child status. Try one change and start a new session on the same task. Leave the tab open, or select a past candidate from the list.
-4. Check that the tasks and outputs match. Review the deltas and use **Compare runs** for the timeline. Repeat the test before keeping the change. **Copy experiment** gives you a proposed change and baseline for review. Trace Theater never edits your harness.
+Open **Sessions**, choose a run and select **Set baseline** to watch for the next run in the same project and agent app. You can also select two sessions directly. The comparison shows elapsed time, tokens, cost and errors. A repeat means the tool received the same inputs again. The underlying files might have changed.
 
-The baseline lives in the tab and clears on reload. Matching uses metadata, so an unrelated task can appear as the latest candidate. The automatic refresh updates summaries. Reopen a session to refresh its event list.
+The baseline lives in the tab and clears on reload. Matching uses the project name, agent app and parent status. Check the task and output because another task may match. Reopen a session to refresh its event list.
 
 ## Connect another harness
 
@@ -99,9 +109,9 @@ Drop a JSON or JSONL file anywhere in the app, or use **Import trace** to paste 
 
 ### Privacy and limits
 
-Manually imported traces stay in the browser tab. The local app also keeps an in-memory index of the selected sources. No account, model API, analytics or upload endpoint. Reloading clears imported data. Hosting still serves the app and examples. Use a local build for sensitive runs. Review traces before copying, exporting or sharing them. Inputs, outputs and exception messages can contain secrets.
+Manually imported traces stay in the browser tab. The local app also keeps an in-memory index of the selected sources. Browsing requires no model account. Only a requested local agent analysis uses your configured OMP model. Anyone with access to a project-enabled local server can invoke fixes, so keep it private. Reloading clears imported data. Hosting still serves the app and examples. Use a local build for sensitive runs. Review traces before copying, exporting or sharing them. Inputs, outputs and exception messages can contain secrets.
 
-This is a viewer for recorded spans. It never executes tool calls or contacts a model. Imports accumulate in the current tab until cleared. Each file or paste is limited to 10 MiB, 5,000 distinct spans and 64 levels of nesting. Large payload previews are truncated. Copying JSON includes the full recorded value.
+Replay and Compare read recorded spans without executing tool calls or contacting a model. Imports accumulate in the current tab until cleared. Each file or paste is limited to 10 MiB, 5,000 distinct spans and 64 levels of nesting. Large payload previews are truncated. Copying JSON includes the full recorded value.
 
 ## Record a Python run
 

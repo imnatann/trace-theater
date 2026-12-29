@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { resolve } from 'node:path'
 import { defaults, Library, type Source } from './library.ts'
+import { fixes, FixError } from './fixes.ts'
 
 type Assets = Record<string, string> // URL pathname to base64
 const content: Record<string, string> = {
@@ -14,7 +15,7 @@ const content: Record<string, string> = {
   txt: 'text/plain',
 }
 
-export async function serve(assets: Assets, library: Library, port = 0) {
+export async function serve(assets: Assets, library: Library, port = 0, agent = fixes(library)) {
   const token = randomBytes(24).toString('hex')
   let host = ''
   const server = createServer(async (req, res) => {
@@ -36,12 +37,46 @@ export async function serve(assets: Assets, library: Library, port = 0) {
       (req.headers.origin && req.headers.origin !== 'http://' + host)
     )
       return fail(403)
-    if (req.method !== 'GET') return fail(405)
+    const write = req.method === 'POST' && req.url === '/api/fixes'
+    if (req.method !== 'GET' && !write) return fail(405)
     try {
       const url = new URL(req.url!, 'http://' + host)
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-trace-theater'] !== token) return fail(403)
         res.setHeader('Content-Type', 'application/json')
+        if (url.pathname === '/api/fixes') {
+          if (!write) {
+            res.end(JSON.stringify(await agent.status()))
+            return
+          }
+          if (
+            req.headers.origin !== 'http://' + host ||
+            req.headers['content-type'] !== 'application/json'
+          )
+            return fail(403)
+          let raw = ''
+          req.setEncoding('utf8')
+          for await (const chunk of req) {
+            raw += chunk
+            if (raw.length > 4096) return fail(413)
+          }
+          try {
+            const body = JSON.parse(raw)
+            if (!body || typeof body !== 'object') return fail(400)
+            res.end(JSON.stringify(await agent.change(body)))
+          } catch (err) {
+            res.statusCode = 400
+            res.end(
+              JSON.stringify({
+                error:
+                  err instanceof FixError
+                    ? err.message
+                    : 'Could not update the project. Check folder permissions and refresh.',
+              }),
+            )
+          }
+          return
+        }
         if (url.pathname === '/api/index') {
           if (url.searchParams.has('refresh')) void library.scan().catch(() => {})
           if (
@@ -95,7 +130,7 @@ export async function start(assets: Assets, args: string[]) {
   let port = 0
   if (args.includes('--help')) {
     console.log(
-      'Trace Theater 0.3.1 · node trace-theater.mjs [--omp] [--claude] [--codex] [--traces DIR] [--repo DIR] [--port N]\nDefaults to OMP only. Specify multiple sources to combine them. Repository filter uses the recorded working directory. Explicit trace directories are independent of this filter.',
+      'Trace Theater 0.4.0 · node trace-theater.mjs [--omp] [--claude] [--codex] [--traces DIR] [--repo DIR] [--port N]\nDefaults to OMP only. Specify multiple sources to combine them. Use --repo . in a trusted project to allow OMP fixes with approval. Repository filter uses the recorded working directory. Explicit trace directories are independent of this filter.',
     )
     return
   }

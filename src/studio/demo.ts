@@ -100,5 +100,47 @@ export function demos(until: number): Recording[] {
       })
     }
   })
+  // A matched pair for the interactive walkthrough. Both runs finish the same task.
+  for (const before of [true, false]) {
+    const started = until - (before ? 300000 : 120000)
+    const events: Activity[] = []
+    let start = started
+    function add(item: Omit<Activity, 'start' | 'id'>) {
+      events.push({ ...item, start, id: 'step-' + events.length })
+      start += item.ms ?? 0
+    }
+    add({ type: 'user', name: 'User', text: 'Fix the cart rounding bug and run the tests.' })
+    const tokens = before ? [1300, 1900, 2200, 2400, 2400, 1800] : [1300, 1900, 2300, 1900]
+    const ms = before ? [1000, 1500, 1500, 1500, 1000, 1000] : [800, 1200, 800, 700]
+    tokens.forEach((n, i) => {
+      const last = i === tokens.length - 1
+      add({
+        type: 'model',
+        name: 'GPT-5.2',
+        model: 'GPT-5.2',
+        input: n - 80,
+        output: 80,
+        tokens: n,
+        ms: ms[i],
+        costUsd: n * 0.000005,
+        text: last ? 'The cart rounds correctly. All 12 tests passed.' : undefined,
+      })
+      if (!last)
+        add({
+          type: 'tool',
+          name: ['read', 'edit'][i] ?? 'test_runner',
+          ms: [1000, 1500][i] ?? 8000,
+          repeat: i > 2,
+        })
+    })
+    result.push({
+      id: before ? 'demo-cart-before' : 'demo-cart-after',
+      repo: 'orbit',
+      harness: 'OMP',
+      started,
+      events,
+      skipped: 0,
+    })
+  }
   return result
 }

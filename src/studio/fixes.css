@@ -1,0 +1,314 @@
+.fx-lead,
+.fx-manage,
+.fx-dialog {
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.fx-lead {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 26px;
+  border: 1px solid color-mix(in srgb, var(--flare) 32%, var(--line));
+  background:
+    radial-gradient(
+      ellipse at 0 0,
+      color-mix(in srgb, var(--tint) 65%, transparent),
+      transparent 68%
+    ),
+    var(--panel);
+  border-radius: 17px;
+}
+.fx-lead > div:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.fx-mark {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--flare) 32%, var(--line));
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 13px;
+}
+.fx-meta {
+  font:
+    550 12px/1.55 'JetBrains Mono Variable',
+    monospace;
+  color: var(--accent);
+}
+.fx-meta span {
+  opacity: 0.6;
+  margin: 0 4px;
+}
+.tt-main .fx-lead h2:not(.st-title),
+.fx-dialog h2 {
+  font: 650 clamp(21px, 1.8vw, 28px)/1.18 var(--display);
+  letter-spacing: -0.045em;
+  margin: 5px 0 7px;
+}
+.fx-lead p,
+.fx-dialog p,
+.fx-manage p {
+  color: var(--muted);
+  margin: 0;
+  max-width: 74ch;
+}
+.fx-primary,
+.fx-line,
+.fx-buttons,
+.fx-privacy,
+.fx-head,
+.fx-managed,
+.fx-rule b {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.fx-primary {
+  background: #ff773c;
+  border-radius: 10px;
+  color: #241309;
+  justify-content: center;
+  font:
+    650 14px/1.3 'Inter Variable',
+    sans-serif;
+  min-height: 44px;
+  padding: 11px 17px;
+  white-space: nowrap;
+}
+.fx-primary:hover {
+  background: #ff905c;
+}
+.fx-primary:disabled {
+  opacity: 0.64;
+}
+.fx-head,
+.fx-managed {
+  justify-content: space-between;
+  padding: 18px 25px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 630;
+}
+.fx-dialog {
+  background: var(--panel);
+  width: min(564px, 95vw);
+  max-height: 92dvh;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 0;
+  margin: auto;
+  box-shadow: 0 32px 120px #0006;
+}
+.fx-dialog::backdrop {
+  background: #050509a8;
+  backdrop-filter: blur(6px);
+}
+.fx-dialog .fx-head button {
+  color: var(--muted);
+  padding: 6px;
+  display: grid;
+}
+.fx-content,
+.tt-main .fx-manage {
+  padding: 25px 27px;
+}
+.fx-line svg,
+.fx-rule b,
+.fx-setup a,
+.fx-manage summary {
+  color: var(--accent);
+}
+.fx-rule,
+.fx-setup {
+  background: var(--wash);
+  padding: 17px 19px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  margin: 19px 0;
+}
+.fx-rule b {
+  margin-bottom: 7px;
+  font-size: 14px;
+}
+.fx-rule div + div,
+.fx-rule p + div,
+.fx-managed {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fx-privacy {
+  font-size: 13px;
+  color: var(--muted);
+  align-items: flex-start;
+}
+.fx-privacy svg {
+  flex: none;
+  color: var(--sea);
+}
+.fx-buttons {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.fx-dialog .tt-btn {
+  min-height: 42px;
+  color: var(--ink);
+}
+.fx-manage p,
+.fx-setup p {
+  margin: 8px 0;
+  font-weight: 400;
+}
+.fx-managed {
+  padding-inline: 0;
+  border-bottom: none;
+}
+.fx-manage summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.fx-setup code {
+  font-size: 13px;
+  color: var(--ink);
+}
+.fx-dialog [role='alert'],
+.fx-manage [role='alert'] {
+  color: var(--flare);
+  margin: 14px 0;
+}
+.fx-wait {
+  animation: fxSpin 1.2s linear infinite;
+}
+@keyframes fxSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tt-main .tt-ideas .tt-row strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.tt-main .tt-ideas .tt-row small,
+.tt-main .tt-test p,
+.tt-main .tt-note {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.tt-main .tt-test {
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 22px;
+}
+.tt-main .tt-test p {
+  margin-bottom: 0;
+}
+.tt-main .tt-test .fx-primary {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 8px 13px;
+}
+.tt-main .fx-hint {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: -5px 0 0;
+  color: var(--muted);
+}
+@media (max-width: 1050px) {
+  .fx-mark {
+    display: none;
+  }
+  .fx-lead {
+    gap: 14px;
+  }
+}
+@media (max-width: 740px) {
+  .fx-lead,
+  .fx-managed {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .fx-lead,
+  .fx-content,
+  .tt-main .fx-manage {
+    padding: 18px;
+  }
+  .fx-buttons {
+    justify-content: stretch;
+  }
+  .fx-buttons button {
+    justify-content: center;
+    flex-grow: 1;
+  }
+  .fx-lead p {
+    font-size: 14px;
+  }
+  .fx-dialog {
+    max-height: 94dvh;
+  }
+  .tt-main .tt-test {
+    padding-left: 17px;
+  }
+}
+.fx-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  color: var(--ink);
+  font-size: 16px;
+  margin-top: 14px;
+}
+.tt-main .fx-compare {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.fx-compare select {
+  max-width: 100%;
+}
+.fx-proof {
+  margin: 16px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.fx-proof b {
+  color: var(--ink);
+}
+.fx-call {
+  display: grid;
+  grid-template-columns: 34px minmax(30px, 1fr) 72px 74px;
+  gap: 7px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.fx-call > i,
+.fx-call i i {
+  display: block;
+  height: 7px;
+  border-radius: 7px;
+  background: var(--line);
+}
+.fx-call i i {
+  background: linear-gradient(90deg, var(--ember), var(--hot));
+}
+.fx-call span:nth-child(3) {
+  font-family: var(--mono);
+  text-align: right;
+  color: var(--ink);
+}
+.fx-call strong {
+  font-weight: 540;
+  text-align: right;
+}
+@media (max-width: 400px) {
+  .fx-call {
+    grid-template-columns: 27px minmax(18px, 1fr) 64px 62px;
+    font-size: 12px;
+  }
+}

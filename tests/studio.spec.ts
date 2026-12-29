@@ -96,3 +96,24 @@ test('quick search opens a view and finds a local session', async ({ page }) => 
   await expect(page.locator('.st-title')).toContainText('atlas-web')
   await expect(page.locator('.st-snippet')).toHaveCount(0)
 })
+
+test('demo can simulate a project change, compare the paired runs and undo without a local API', async ({
+  page,
+}) => {
+  const api: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/api/')) api.push(r.url())
+  })
+  await page.goto('./')
+  await expect(page.locator('.fx-lead')).toContainText('repeated 2 test runs')
+  await page.getByRole('button', { name: 'Try agent fix' }).click()
+  await page.getByRole('button', { name: 'Simulate fix' }).click()
+  await expect(page.getByText('Simulated fix applied')).toBeVisible()
+  await page.locator('dialog').getByText('Compare runs').click()
+  await expect(page.locator('.fx-result')).toContainText('4,600 fewer tokens')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('.fx-managed')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Compare runs' }).click()
+  await expect(page.getByRole('heading', { name: 'Compare runs' })).toBeVisible()
+  expect(api).toEqual([])
+})

@@ -1,4 +1,5 @@
 import { uncachedBackground } from './insights'
+import { local } from './feed'
 import { useState } from 'react'
 import type { Summary } from './data'
 import type { Finding } from './insights'
@@ -42,7 +43,7 @@ export function Tracker({
   compare: (ids: string[]) => void
 }) {
   const { before, focus, since } = baseline
-  const [choice, choose] = useState('')
+  const [choice, choose] = useState(before.id === 'demo-cart-before' ? 'demo-cart-after' : '')
   const matches = all.filter(
     (s) =>
       s.repo === before.repo &&
@@ -56,7 +57,7 @@ export function Tracker({
   const fields: [string, (s: Summary) => number | undefined][] = [
     ['Active seconds', (s) => (s.active ? s.active / 1000 : undefined)],
     ['Total tokens', (s) => (s.partial ? undefined : s.tokens)],
-    ['Fresh input', (s) => (s.partial ? undefined : s.input)],
+    ['New input tokens', (s) => (s.partial ? undefined : s.input)],
     ['Tool errors', (s) => s.errors],
     ['Repeats', (s) => s.repeats],
   ]
@@ -78,18 +79,47 @@ export function Tracker({
     <section className="tt-box">
       <div className="tt-head">
         <h2>
-          Baseline · {before.repo} / {before.harness}
+          Before the change · {before.repo} / {before.harness}
         </h2>
         <button aria-label="Clear baseline" onClick={stop}>
           <X size={17} />
         </button>
       </div>
       <div className="tt-note">
-        Run the same task again in a new {before.parent ? 'child' : 'top-level'} session. This tab
-        watches for the latest matching repository and harness. Check that the tasks and outputs
-        match before judging the change.
+        {before.id === 'demo-cart-before'
+          ? 'Example only. Both runs fixed the cart bug and passed 12 tests. The second ran the tests once instead of three times.'
+          : !local
+            ? 'Choose another sample run in this project. The demo cannot watch your computer.'
+            : 'Repeat the task in a fresh session. This tab watches for a new run in the same project and agent app. Check that both runs completed the same task correctly.'}
+        {after && !changed && (
+          <div className="fx-result">
+            {before.active > 0 && after.active > 0 && (
+              <b>
+                {numbers(Math.abs(before.active - after.active) / 1000)}s{' '}
+                {before.active === after.active
+                  ? 'difference'
+                  : before.active > after.active
+                    ? 'less active time'
+                    : 'more active time'}
+              </b>
+            )}
+            {!before.partial && !after.partial && (
+              <b>
+                {numbers(Math.abs(before.tokens - after.tokens))}{' '}
+                {before.tokens === after.tokens
+                  ? 'token difference'
+                  : before.tokens > after.tokens
+                    ? 'fewer tokens'
+                    : 'more tokens'}
+              </b>
+            )}
+            <b>
+              {numbers(after.errors)} tool {after.errors === 1 ? 'error' : 'errors'} after
+            </b>
+          </div>
+        )}
       </div>
-      <div className="tt-head">
+      <div className="tt-head fx-compare">
         A · {when(before)}
         <select
           aria-label="Candidate run"
@@ -98,7 +128,11 @@ export function Tracker({
           onChange={(e) => choose(e.target.value)}
         >
           <option value="">
-            {after && !choice ? 'New run · ' + when(after) : 'Watch for new sessions'}
+            {after && !choice
+              ? 'New run · ' + when(after)
+              : local
+                ? 'Watch for new sessions'
+                : 'Choose another sample'}
           </option>
           {matches.map((s) => (
             <option key={s.id} value={s.id}>
@@ -125,8 +159,8 @@ export function Tracker({
           <thead>
             <tr>
               <th>Metric</th>
-              <th>Baseline</th>
-              <th>Candidate</th>
+              <th>Before</th>
+              <th>After</th>
               <th>Change</th>
             </tr>
           </thead>
