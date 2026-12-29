@@ -1,10 +1,58 @@
 # Trace Theater
 
-Compare two AI agent runs in your browser. See which calls got slower, where tokens went, what changed in cost and which errors disappeared. Replay either run without making another model call.
+**Find the calls that make your coding agent slow or expensive.** Trace Theater reads local session logs, separates cache hits from new tokens, and takes you from a spike in usage to the calls behind it. Pick a baseline and check whether your next harness change helped.
 
-**[Compare two runs ↗](https://imnatann.github.io/trace-theater/#compare)** &nbsp; · &nbsp; [Replay a trace](https://imnatann.github.io/trace-theater/) &nbsp; · &nbsp; [Record a Python run](#record-a-python-run) &nbsp; · &nbsp; [Trace format](docs/format.md)
+[**Explore the dashboard**](https://imnatann.github.io/trace-theater/) · [Download the local app](https://github.com/imnatann/trace-theater/releases/latest/download/trace-theater.mjs) · [Compare runs](https://imnatann.github.io/trace-theater/#compare) · [Trace format](docs/format.md)
 
-[![Trace Theater comparing a research agent before and after a change](docs/compare.png)](https://imnatann.github.io/trace-theater/#compare)
+[![Interactive activity dashboard showing synthetic sessions, token usage and model breakdown](docs/overview.png)](https://imnatann.github.io/trace-theater/)
+
+## See your own sessions
+
+Download [trace-theater.mjs](https://github.com/imnatann/trace-theater/releases/latest/download/trace-theater.mjs) and run it with Node.js 22 or newer. It includes the interface, server and fonts. Open the loopback URL printed in the terminal.
+
+```sh
+node trace-theater.mjs
+```
+
+The default indexes **OMP** (oh-my-pi) across working directories and checks for changes every minute. No project installation or manual export. Stop with Ctrl+C. The [hosted demo](https://imnatann.github.io/trace-theater/) uses fictional sessions. It cannot read your local history.
+
+| Goal | Command |
+| --- | --- |
+| Only sessions recorded under the current folder | `node trace-theater.mjs --repo .` |
+| Include Claude Code and Codex CLI | `node trace-theater.mjs --omp --claude --codex` |
+| Track another harness writing trace files | `node trace-theater.mjs --traces ./runs` |
+| Combine OMP with a trace directory on a fixed port | `node trace-theater.mjs --omp --traces ./runs --port 4387` |
+
+## Test a harness change
+
+1. Choose a repository, harness and date range. Switch to **Child agents** to isolate delegated work. **Models** ranks background tasks by tokens left after known cache reads and writes.
+2. Open a finding. A slow tool opens its longest calls first. An error opens the failures. Check the exact timing and token breakdown by expanding a row. Use **Clear filters** to see surrounding turns.
+3. Choose **Set baseline** on a completed session. **Experiments** watches for new runs with the same repository label, harness and top-level or child status. Try one change and start a new session on the same task. Leave the tab open, or select a past candidate from the list.
+4. Check that the tasks and outputs match. Review the deltas and use **Compare runs** for the timeline. Repeat the test before keeping the change. **Copy experiment** gives you a proposed change and baseline for review. Trace Theater never edits your harness.
+
+The baseline lives in the tab and clears on reload. Matching uses metadata, so an unrelated task can appear as the latest candidate. The automatic refresh updates summaries. Reopen a session to refresh its event list.
+
+## Connect another harness
+
+Point `--traces DIR` at a dedicated directory containing [native JSON, JSONL or OpenTelemetry JSON](docs/format.md). Have your recorder write a uniquely named file per run. Set `harness` and `repo` on the root span’s attributes for grouping. A minimal native file looks like this.
+
+```json
+{"id":"run-42","name":"search","spans":[
+  {"id":"a","kind":"agent","name":"pipeline","start":0,"end":710,"status":"ok","attributes":{"harness":"my-runner","repo":"catalog"}},
+  {"id":"b","parentId":"a","kind":"tool","name":"lookup","start":0,"end":110,"status":"ok"},
+  {"id":"c","parentId":"a","kind":"llm","name":"draft","start":110,"end":710,"status":"ok","tokens":980,"attributes":{"model":"local-model","tokens.input":880,"tokens.output":100}}
+]}
+```
+
+The watched directory uses file modification time for the run date and leaf spans for activity. Use **Import trace** to inspect the original hierarchy and payloads in Replay or Compare. To support a new session log directly, map its events to [Recording](src/studio/data.ts) and register the reader in [library.ts](src/local/library.ts) and [server.ts](src/local/server.ts). See [OMP](src/local/omp.ts) and the [adapter tests](tests/adapters.test.ts).
+
+### How to read the numbers
+
+- **Active time** merges overlapping timed operations within each session. Summing sessions counts parallel agents separately. Tool time adds durations across calls. A tilde marks inferred timing. Missing durations contribute no time. Replay and Compare use elapsed time, including idle gaps.
+- **Tokens** include cache reads and writes. Fresh volume is the total less known cache traffic. Background usage is a subset of the total. Missing cache breakdowns can overstate fresh volume. OMP zero-dollar placeholders are treated as unknown. A token count alone cannot tell you the bill.
+- **Repeats** match a tool and arguments within a session. Polling and checking a file after an edit can both be useful. A failure means the log marked an error. Findings are leads to inspect.
+- **Coverage** depends on the log version. OMP reads `~/.omp/agent/sessions`, Claude Code reads `~/.claude/projects`, and Codex CLI reads `~/.codex/sessions`. The latter two adapters are experimental and tested with fixtures. Source flags replace the default. `--repo` filters recorded working directories, while explicit trace directories are independent. Folders with the same final name share a label. Files over 96 MiB, symlinks, empty sessions and unrecognized files are skipped.
+- **Privacy**. The local server listens on 127.0.0.1. Anyone with access to the loopback app on the same machine can view the selected data. Run it on a trusted computer and keep the port private. Chat snippets are fetched only when you select **Show chat text**. They can contain sensitive information. Replays made from indexed sessions omit chat, tool arguments, tool outputs and thinking. Metadata such as names and IDs can still identify a project.
 
 ## Find the slower call in a faster run
 
@@ -17,11 +65,11 @@ The [v0.2 demo](https://imnatann.github.io/trace-theater/#compare) uses two synt
 
 See [how matching and cost accounting work](docs/format.md#comparing-two-runs). Try the [baseline JSON](public/examples/research.json) and [candidate JSON](public/examples/research-v2.json) locally.
 
-[![Trace Theater showing a failed web search at 3.90 seconds, the retry, and the recorded input](docs/trace-theater.png)](https://imnatann.github.io/trace-theater/)
+[![Trace Theater showing a failed web search at 3.90 seconds, the retry, and the recorded input](docs/trace-theater.png)](https://imnatann.github.io/trace-theater/#replay)
 
 ## Try the failure in 30 seconds
 
-The sample research agent finishes its report even though a web search gets a 429. Open the [demo](https://imnatann.github.io/trace-theater/), press **E** and inspect the failed request. Select **View retry** to see the same query succeed after a 300 ms wait. Compare the two calls in the waterfall.
+The sample research agent finishes its report even though a web search gets a 429. Open the [demo](https://imnatann.github.io/trace-theater/#replay), press **E** and inspect the failed request. Select **View retry** to see the same query succeed after a 300 ms wait. Compare the two calls in the waterfall.
 
 Use the trace title to switch to a failed checkout or a successful support run. All four examples are synthetic.
 
@@ -43,7 +91,7 @@ Drop a JSON or JSONL file anywhere in the app, or use **Import trace** to paste 
 
 ### Privacy and limits
 
-Trace data stays in the browser tab. No account, model API, analytics or upload endpoint. Reloading clears imported data. Hosting still serves the app and examples. Use a local build for sensitive runs. Review traces before copying, exporting or sharing them. Inputs, outputs and exception messages can contain secrets.
+Manually imported traces stay in the browser tab. The local app also keeps an in-memory index of the selected sources. No account, model API, analytics or upload endpoint. Reloading clears imported data. Hosting still serves the app and examples. Use a local build for sensitive runs. Review traces before copying, exporting or sharing them. Inputs, outputs and exception messages can contain secrets.
 
 This is a viewer for recorded spans. It never executes tool calls or contacts a model. Imports accumulate in the current tab until cleared. Each file or paste is limited to 10 MiB, 5,000 distinct spans and 64 levels of nesting. Large payload previews are truncated. Copying JSON includes the full recorded value.
 
@@ -57,7 +105,7 @@ python examples/record.py > trace.json
 
 Drop `trace.json` onto the viewer. The [recorder](examples/record.py) wraps synchronous calls with a context manager, captures elapsed time and exceptions, and connects retries to the previous attempt. Instrument your own function by adapting the example. Record token usage only on individual calls so the sum stays meaningful.
 
-## Run locally
+## Build from source
 
 Use Node.js 24 and npm.
 
@@ -65,10 +113,10 @@ Use Node.js 24 and npm.
 git clone https://github.com/imnatann/trace-theater.git
 cd trace-theater
 npm ci
-npm run dev
+npm run local
 ```
 
-To verify changes and run the browser suite:
+`npm run local` builds and launches the OMP index. Use `npm run dev` for the synthetic dashboard with hot reload. To run tests, use the commands below.
 
 ```sh
 npm run check

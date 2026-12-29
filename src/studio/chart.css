@@ -1,0 +1,370 @@
+.activity-chart {
+  --chart-fresh-top: #ffd0b7;
+  --chart-fresh-mid: #ff9d78;
+  --chart-fresh-bottom: #ff7c58;
+  --chart-fresh-stroke: #ffe0d0;
+  --chart-read-top: #d9c9ff;
+  --chart-read-mid: #b39afa;
+  --chart-read-bottom: #8d6ce6;
+  --chart-read-stroke: #e7dcff;
+  --chart-write-top: #8a6fdc;
+  --chart-write-mid: #5d43b2;
+  --chart-write-bottom: #372370;
+  --chart-write-stroke: #b9a6f8;
+  --chart-hatch-line: rgb(255 255 255 / 0.55);
+  --chart-tooltip-shadow: 0 12px 30px rgb(0 0 0 / 0.32), 0 1px 0 rgb(255 255 255 / 0.05) inset;
+  position: relative;
+  width: 100%;
+  height: 225px;
+  min-height: 225px;
+  color: var(--ink);
+}
+
+[data-theme='light'] .activity-chart {
+  --chart-fresh-top: #ffc2a4;
+  --chart-fresh-mid: #ff926a;
+  --chart-fresh-bottom: #ee6845;
+  --chart-fresh-stroke: #e55837;
+  --chart-read-top: #cbb8ff;
+  --chart-read-mid: #a384f4;
+  --chart-read-bottom: #7b58d7;
+  --chart-read-stroke: #7250d2;
+  --chart-write-top: #7a5dcc;
+  --chart-write-mid: #57399f;
+  --chart-write-bottom: #37236c;
+  --chart-write-stroke: #5d40b2;
+  --chart-hatch-line: rgb(255 255 255 / 0.5);
+  --chart-tooltip-shadow: 0 14px 34px rgb(52 38 90 / 0.14), 0 1px 0 rgb(255 255 255 / 0.7) inset;
+}
+
+.activity-chart__svg {
+  display: block;
+  width: 100%;
+  height: 225px;
+  overflow: visible;
+  touch-action: pan-y;
+  outline: none;
+}
+
+.activity-chart__svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.activity-chart .chart-legend {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.activity-chart .legend-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.activity-chart .legend-toggle:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.activity-chart .legend-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.activity-chart .legend-toggle[aria-pressed='false'] {
+  opacity: 0.42;
+}
+
+.activity-chart .legend-toggle[aria-pressed='false'] .legend-swatch {
+  filter: grayscale(0.35);
+}
+
+.activity-chart .legend-swatch {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 3px;
+}
+
+.activity-chart .legend-swatch--fresh {
+  background: linear-gradient(135deg, var(--chart-fresh-top), var(--chart-fresh-bottom));
+}
+
+.activity-chart .legend-swatch--read {
+  background: linear-gradient(135deg, var(--chart-read-top), var(--chart-read-bottom));
+}
+
+.activity-chart .legend-swatch--write {
+  background: linear-gradient(135deg, var(--chart-write-top), var(--chart-write-bottom));
+}
+
+.activity-chart.is-compact .legend-toggle {
+  gap: 4px;
+  padding: 4px 5px;
+  font-size: 11px;
+}
+
+.activity-chart.is-compact .legend-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.activity-chart .chart-grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+  opacity: 0.72;
+  vector-effect: non-scaling-stroke;
+}
+
+.activity-chart .chart-axis-label {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-chart.is-compact .chart-axis-label {
+  font-size: 10px;
+}
+
+.activity-chart .chart-area,
+.activity-chart .series-glow,
+.activity-chart .series-stroke,
+.activity-chart .chart-hairline,
+.activity-chart .chart-dot {
+  pointer-events: none;
+}
+
+.activity-chart .chart-area--hatch {
+  opacity: 0.28;
+}
+
+.activity-chart .chart-area--fresh {
+  opacity: 0.32;
+}
+
+.activity-chart .chart-area--read {
+  opacity: 0.26;
+}
+
+.activity-chart .chart-area--write {
+  opacity: 0.24;
+}
+
+.activity-chart .chart-hatch-line {
+  stroke: var(--chart-hatch-line);
+  stroke-width: 0.75;
+}
+
+.activity-chart .grad-top--fresh {
+  stop-color: var(--chart-fresh-top);
+}
+
+.activity-chart .grad-mid--fresh {
+  stop-color: var(--chart-fresh-mid);
+}
+
+.activity-chart .grad-bottom--fresh {
+  stop-color: var(--chart-fresh-bottom);
+}
+
+.activity-chart .grad-top--read {
+  stop-color: var(--chart-read-top);
+}
+
+.activity-chart .grad-mid--read {
+  stop-color: var(--chart-read-mid);
+}
+
+.activity-chart .grad-bottom--read {
+  stop-color: var(--chart-read-bottom);
+}
+
+.activity-chart .grad-top--write {
+  stop-color: var(--chart-write-top);
+}
+
+.activity-chart .grad-mid--write {
+  stop-color: var(--chart-write-mid);
+}
+
+.activity-chart .grad-bottom--write {
+  stop-color: var(--chart-write-bottom);
+}
+
+.activity-chart .series-glow {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.14;
+}
+
+.activity-chart .series-stroke {
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.activity-chart .series-glow--fresh,
+.activity-chart .series-stroke--fresh {
+  stroke: var(--chart-fresh-stroke);
+}
+
+.activity-chart .series-glow--read,
+.activity-chart .series-stroke--read {
+  stroke: var(--chart-read-stroke);
+}
+
+.activity-chart .series-glow--write,
+.activity-chart .series-stroke--write {
+  stroke: var(--chart-write-stroke);
+}
+
+.activity-chart .chart-hairline {
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-opacity: 0.26;
+  vector-effect: non-scaling-stroke;
+}
+
+.activity-chart .chart-dot {
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.activity-chart .chart-dot--fresh {
+  fill: var(--chart-fresh-stroke);
+}
+
+.activity-chart .chart-dot--read {
+  fill: var(--chart-read-stroke);
+}
+
+.activity-chart .chart-dot--write {
+  fill: var(--chart-write-stroke);
+}
+
+.activity-chart .chart-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: crosshair;
+}
+
+.activity-chart .chart-tooltip {
+  position: absolute;
+  top: 30px;
+  z-index: 3;
+  width: 184px;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--chart-tooltip-shadow);
+  color: var(--ink);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.activity-chart .chart-tooltip__date {
+  margin-bottom: 7px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+}
+
+.activity-chart .chart-tooltip__rows {
+  display: grid;
+  gap: 5px;
+}
+
+.activity-chart .chart-tooltip__row {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+.activity-chart .chart-tooltip__row.is-hidden {
+  opacity: 0.42;
+}
+
+.activity-chart .tooltip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.activity-chart .tooltip-dot--fresh {
+  background: var(--chart-fresh-mid);
+}
+
+.activity-chart .tooltip-dot--read {
+  background: var(--chart-read-mid);
+}
+
+.activity-chart .tooltip-dot--write {
+  background: var(--chart-write-mid);
+}
+
+.activity-chart .tooltip-label {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.activity-chart .tooltip-value {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.activity-chart .chart-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-chart .legend-toggle {
+    transition: none;
+  }
+}

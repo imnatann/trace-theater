@@ -1,21 +1,15 @@
+import { Workspace } from './studio/Workspace'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
-  GitCompareArrows,
-  Play,
   DollarSign,
   Check,
   ChevronDown,
   Clock3,
   Copy,
   Download,
-  Keyboard,
   Layers3,
-  Moon,
-  ShieldCheck,
-  Sun,
   Trash2,
-  Upload,
   X,
   Coins,
 } from 'lucide-react'
@@ -90,23 +84,27 @@ export function App({ examples }: { examples: Trace[] }) {
   const [position, setPosition] = useState(selected.start)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
-  const [dark, setDark] = useState(false)
+  const [dark, setDark] = useState(true)
   const [picker, setPicker] = useState(false)
   const [help, setHelp] = useState(false)
   const [file, setFile] = useState<{ side?: Side; files?: File[] }>()
-  const [compare, setCompare] = useState(location.hash === '#compare')
+  const [view, setView] = useState(location.hash.slice(1) || 'overview')
+  const compare = view === 'compare'
   const [runs, setRuns] = useState({ a: examples[0], b: examples[1] })
   const [rates, setRates] = useState(new Map<Trace, number>())
   function mode(next: boolean) {
+    navigate(next ? 'compare' : 'replay')
+  }
+  function navigate(next: string) {
     setPlaying(false)
     setPicker(false)
-    setCompare(next)
-    history.replaceState(null, '', next ? '#compare' : '#replay')
+    setView(next)
+    location.hash = next
     window.scrollTo(0, 0)
   }
   useEffect(() => {
     function route() {
-      setCompare(location.hash === '#compare')
+      setView(location.hash.slice(1) || 'overview')
       setPlaying(false)
     }
     window.addEventListener('hashchange', route)
@@ -133,6 +131,7 @@ export function App({ examples }: { examples: Trace[] }) {
     } else {
       setRuns(imported.includes(trace) ? { a: trace, b: ts[0] } : { a: ts[0], b: examples[1] })
       change(ts[0])
+      mode(false)
     }
   }
   const [copied, setCopied] = useState(false)
@@ -203,7 +202,7 @@ export function App({ examples }: { examples: Trace[] }) {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') setPicker(false)
-      if (compare) return
+      if (view !== 'replay') return
       if (
         e.altKey ||
         e.metaKey ||
@@ -266,219 +265,178 @@ export function App({ examples }: { examples: Trace[] }) {
         }
       }}
     >
-      <header className="mast">
-        <div className="wrap">
-          <div className="brand">
-            <img src="./mark.svg" alt="" width="34" height="34" />
-            Trace Theater
-          </div>
-          <nav className="modes" aria-label="Trace view">
-            <button aria-pressed={!compare} onClick={() => mode(false)}>
-              <Play size={14} />
-              Replay
-            </button>
-            <button aria-pressed={compare} onClick={() => mode(true)}>
-              <GitCompareArrows size={16} />
-              Compare
-            </button>
-          </nav>
-          <div className="actions">
-            <span className="privacy" title="Trace files stay in this tab">
-              <ShieldCheck size={16} />
-              Local only
-            </span>
-            {!compare && (
-              <button
-                title="Keyboard shortcuts (?)"
-                aria-label="Keyboard shortcuts"
-                onClick={showHelp}
-              >
-                <Keyboard size={19} />
-              </button>
-            )}
-            <button title="Switch theme" aria-label="Switch theme" onClick={() => setDark(!dark)}>
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <a
-              title="GitHub repository"
-              aria-label="GitHub repository"
-              href="https://github.com/imnatann/trace-theater"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <svg
-                width="19"
-                height="19"
-                fill="currentColor"
-                viewBox="0 0 16 16"
-                aria-hidden="true"
-              >
-                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
-              </svg>
-            </a>
-            <button
-              className="importBtn"
-              onClick={() => {
-                setPlaying(false)
-                setFile({})
-              }}
-            >
-              <Upload size={16} />
-              Import trace
-            </button>
-          </div>
-        </div>
-      </header>
-      {compare ? (
-        <Compare
-          {...runs}
-          examples={examples}
-          imported={imported}
-          onLoad={(side, files) => setFile({ side, files })}
-          onClear={clear}
-          onSwap={() => setRuns({ a: runs.b, b: runs.a })}
-          onPick={(side, t) => setRuns({ ...runs, [side]: t })}
-          onReplay={(t, s) => {
-            change(t)
-            if (s) focus(s)
-            mode(false)
-          }}
-          rates={rates}
-          setRates={setRates}
-        />
-      ) : (
-        <main className="wrap">
-          <div className="run">
-            <div className="picker" ref={menu}>
-              <div className="runTitle">
-                <h1>
+      <Workspace
+        view={view}
+        navigate={navigate}
+        dark={dark}
+        theme={() => setDark(!dark)}
+        help={showHelp}
+        open={() => {
+          setPlaying(false)
+          setFile({})
+        }}
+        play={(a, b) => {
+          setImported((prev) => [
+            a,
+            ...(b ? [b] : []),
+            ...prev.filter((t) => t.id !== a.id && t.id !== b?.id),
+          ])
+          change(a)
+          setRuns({ a, b: b ?? (runs.a.id !== a.id ? runs.a : examples[1]) })
+          mode(!!b)
+        }}
+      >
+        {compare ? (
+          <Compare
+            {...runs}
+            examples={examples}
+            imported={imported}
+            onLoad={(side, files) => setFile({ side, files })}
+            onClear={clear}
+            onSwap={() => setRuns({ a: runs.b, b: runs.a })}
+            onPick={(side, t) => setRuns({ ...runs, [side]: t })}
+            onReplay={(t, s) => {
+              change(t)
+              if (s) focus(s)
+              mode(false)
+            }}
+            rates={rates}
+            setRates={setRates}
+          />
+        ) : view === 'replay' ? (
+          <main className="wrap">
+            <div className="run">
+              <div className="picker" ref={menu}>
+                <div className="runTitle">
+                  <h1>
+                    <button
+                      title="Switch trace"
+                      aria-expanded={picker}
+                      onClick={() => setPicker(!picker)}
+                    >
+                      <span>{trace.name}</span>
+                      <ChevronDown size={19} />
+                    </button>
+                  </h1>
+                  {examples.includes(trace) && <span className="demo">Demo</span>}
+                </div>
+                <div className="runId">
+                  <span>{trace.id}</span>
                   <button
-                    title="Switch trace"
-                    aria-expanded={picker}
-                    onClick={() => setPicker(!picker)}
-                  >
-                    <span>{trace.name}</span>
-                    <ChevronDown size={19} />
-                  </button>
-                </h1>
-                {examples.includes(trace) && <span className="demo">Demo</span>}
-              </div>
-              <div className="runId">
-                <span>{trace.id}</span>
-                <button
-                  aria-label="Copy trace ID"
-                  title="Copy trace ID"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(trace.id)
-                      setCopied(true)
-                      setTimeout(() => setCopied(false), 1800)
-                    } catch {
-                      window.prompt('Copy trace ID', trace.id)
-                    }
-                  }}
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                </button>
-              </div>
-              {picker && (
-                <div className="pop">
-                  {imported.length > 0 && (
-                    <>
-                      <small>Imported</small>
-                      {imported.map(option)}
-                      <button
-                        onClick={() => {
-                          clear()
-                        }}
-                      >
-                        <Trash2 size={14} />
-                        Clear imported traces
-                      </button>
-                    </>
-                  )}
-                  <small>Demo traces</small>
-                  {examples.map(option)}
-                  <button
-                    className="export"
-                    onClick={() => {
-                      download(trace)
-                      setPicker(false)
+                    aria-label="Copy trace ID"
+                    title="Copy trace ID"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(trace.id)
+                        setCopied(true)
+                        setTimeout(() => setCopied(false), 1800)
+                      } catch {
+                        window.prompt('Copy trace ID', trace.id)
+                      }
                     }}
                   >
-                    <Download size={15} />
-                    Export current trace
+                    {copied ? <Check size={14} /> : <Copy size={14} />}
                   </button>
                 </div>
-              )}
-            </div>
-            <div className="stats">
-              <Stat icon={<Clock3 />} label="Duration">
-                {formatMetric('duration', stats.duration.value ?? 0)}
-              </Stat>
-              <Stat icon={<Layers3 />} label="Spans">
-                {trace.spans.length}
-              </Stat>
-              <Stat icon={<Coins />} label="Tokens">
-                {tokens !== undefined ? tokens.toLocaleString('en-US') : '—'}
-                {stats.tokens.source === 'partial' && <small> partial</small>}
-              </Stat>
-              {stats.cost.value !== undefined && (
-                <Stat icon={<DollarSign />} label="Cost">
-                  {formatMetric('cost', stats.cost.value)}
-                  {stats.cost.source !== 'recorded' && <small> {stats.cost.source}</small>}
+                {picker && (
+                  <div className="pop">
+                    {imported.length > 0 && (
+                      <>
+                        <small>Imported</small>
+                        {imported.map(option)}
+                        <button
+                          onClick={() => {
+                            clear()
+                          }}
+                        >
+                          <Trash2 size={14} />
+                          Clear imported traces
+                        </button>
+                      </>
+                    )}
+                    <small>Demo traces</small>
+                    {examples.map(option)}
+                    <button
+                      className="export"
+                      onClick={() => {
+                        download(trace)
+                        setPicker(false)
+                      }}
+                    >
+                      <Download size={15} />
+                      Export current trace
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="stats">
+                <Stat icon={<Clock3 />} label="Duration">
+                  {formatMetric('duration', stats.duration.value ?? 0)}
                 </Stat>
-              )}
-              <Stat icon={<AlertTriangle />} label="Errors">
-                <span style={{ color: errors ? 'var(--red)' : undefined }}>{errors}</span>
-              </Stat>
+                <Stat icon={<Layers3 />} label="Spans">
+                  {trace.spans.length}
+                </Stat>
+                <Stat icon={<Coins />} label="Tokens">
+                  {tokens !== undefined ? tokens.toLocaleString('en-US') : '—'}
+                  {stats.tokens.source === 'partial' && <small> partial</small>}
+                </Stat>
+                {stats.cost.value !== undefined && (
+                  <Stat icon={<DollarSign />} label="Cost">
+                    {formatMetric('cost', stats.cost.value)}
+                    {stats.cost.source !== 'recorded' && <small> {stats.cost.source}</small>}
+                  </Stat>
+                )}
+                <Stat icon={<AlertTriangle />} label="Errors">
+                  <span style={{ color: errors ? 'var(--red)' : undefined }}>{errors}</span>
+                </Stat>
+              </div>
             </div>
-          </div>
-          <Player
-            trace={trace}
-            position={position}
-            playing={playing}
-            speed={speed}
-            onPlay={play}
-            onSpeed={setSpeed}
-            onSeek={seek}
-            onStep={step}
-            onError={jump}
-          />
-          <div className="panes">
-            <Waterfall
-              key={trace.id}
+            <Player
               trace={trace}
-              selected={selected}
               position={position}
+              playing={playing}
+              speed={speed}
+              onPlay={play}
+              onSpeed={setSpeed}
               onSeek={seek}
-              onSelect={(s) => {
-                focus(s)
-                if (matchMedia('(max-width: 900px)').matches)
-                  inspector.current?.scrollIntoView({ block: 'start' })
-              }}
+              onStep={step}
+              onError={jump}
             />
-            <div className="detailWrap" ref={inspector}>
-              <Inspector trace={trace} span={selected} onSelect={(s) => focus(s)} />
+            <div className="panes">
+              <Waterfall
+                key={trace.id}
+                trace={trace}
+                selected={selected}
+                position={position}
+                onSeek={seek}
+                onSelect={(s) => {
+                  focus(s)
+                  if (matchMedia('(max-width: 900px)').matches)
+                    inspector.current?.scrollIntoView({ block: 'start' })
+                }}
+              />
+              <div className="detailWrap" ref={inspector}>
+                <Inspector trace={trace} span={selected} onSelect={(s) => focus(s)} />
+              </div>
             </div>
-          </div>
-          <footer className="hints">
-            <span>
-              <kbd>Space</kbd> Play / pause
-            </span>
-            <span>
-              <kbd>←</kbd>
-              <kbd>→</kbd> Step through spans
-            </span>
-            <span>
-              <kbd>E</kbd> Jump to error
-            </span>
-            <span>
-              <kbd>/</kbd> Search
-            </span>
-          </footer>
-        </main>
-      )}
+            <footer className="hints">
+              <span>
+                <kbd>Space</kbd> Play / pause
+              </span>
+              <span>
+                <kbd>←</kbd>
+                <kbd>→</kbd> Step through spans
+              </span>
+              <span>
+                <kbd>E</kbd> Jump to error
+              </span>
+              <span>
+                <kbd>/</kbd> Search
+              </span>
+            </footer>
+          </main>
+        ) : null}
+      </Workspace>
       {file && (
         <ImportDialog
           initialFiles={file.files}

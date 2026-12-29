@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./')
+  await page.goto('./#replay')
   await expect(page.getByRole('heading', { name: 'Market research agent' })).toBeVisible()
 })
 
