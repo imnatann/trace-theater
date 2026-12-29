@@ -1,0 +1,387 @@
+.tt-import-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow:
+    0 24px 64px rgba(15, 23, 42, 0.18),
+    0 2px 8px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.tt-import-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.32);
+  backdrop-filter: blur(2px);
+}
+
+.tt-import-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.tt-import-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tt-import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 0;
+}
+
+.tt-import-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.tt-import-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tt-import-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -4px -4px 0 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.tt-import-close:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.tt-import-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 20px 24px 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.tt-import-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.tt-import-tab:hover {
+  color: var(--ink);
+}
+
+.tt-import-tab.is-active {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.tt-import-body {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tt-import-input {
+  display: none;
+}
+
+.tt-import-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 36px 24px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.tt-import-drop.is-over {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.tt-import-drop.is-busy {
+  opacity: 0.8;
+}
+
+.tt-import-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.tt-import-drop-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tt-import-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tt-import-meta {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.tt-import-filename {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 4px 10px;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.tt-import-filename span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-import-link {
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.tt-import-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.tt-import-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tt-import-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tt-import-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tt-import-textarea {
+  width: 100%;
+  min-height: 190px;
+  max-height: 40vh;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.tt-import-textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.tt-import-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+
+.tt-import-primary {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+
+.tt-import-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.tt-import-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tt-import-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--red) 28%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--red) 6%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tt-import-error-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--red);
+}
+
+.tt-import-error-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tt-import-error-body .tt-import-link {
+  display: inline-block;
+  margin-top: 4px;
+}
+
+.tt-import-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+}
+
+.tt-import-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tt-import-example {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.tt-import-example:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tt-import-spin {
+  animation: tt-import-spin 900ms linear infinite;
+}
+
+@keyframes tt-import-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tt-import-dialog :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tt-import-textarea:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 480px) {
+  .tt-import-head {
+    padding: 20px 18px 0;
+  }
+
+  .tt-import-tabs {
+    margin: 16px 18px 0;
+  }
+
+  .tt-import-body {
+    padding: 16px 18px 20px;
+  }
+
+  .tt-import-drop {
+    padding: 28px 16px;
+  }
+
+  .tt-import-foot {
+    padding: 12px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-import-spin {
+    animation-duration: 2s;
+  }
+}

@@ -1,0 +1,73 @@
+# Trace Theater
+
+Replay an AI agent run in your browser. Find a failed tool call, inspect its arguments, and follow the retry without running the agent again.
+
+**[Open Trace Theater ↗](https://imnatann.github.io/trace-theater/)** &nbsp; · &nbsp; [Download a sample](https://raw.githubusercontent.com/imnatann/trace-theater/main/public/examples/research.json) &nbsp; · &nbsp; [Record a Python run](#record-a-python-run) &nbsp; · &nbsp; [Trace format](docs/format.md)
+
+[![Trace Theater showing a failed web search at 3.90 seconds, the retry, and the recorded input](docs/trace-theater.png)](https://imnatann.github.io/trace-theater/)
+
+## Try the failure in 30 seconds
+
+The sample research agent finishes its report even though a web search gets a 429. Open the [demo](https://imnatann.github.io/trace-theater/), press **E** and inspect the failed request. Select **View retry** to see the same query succeed after a 300 ms wait. Compare the two calls in the waterfall.
+
+Use the trace title to switch to a failed checkout or a successful support run. All three examples are synthetic.
+
+## Bring your own run
+
+Drop a JSON or JSONL file anywhere in the app, or use **Import trace** to paste it. The viewer accepts [OpenTelemetry OTLP JSON](https://github.com/open-telemetry/opentelemetry-proto/blob/main/examples/trace.json) and [Trace Theater JSON](docs/format.md). Multiple runs appear under the trace title. Export downloads a normalized copy of the selected run.
+
+- **Replay** at 0.5× to 4×, drag the playhead, or step through calls. The waveform is a stylized overview based on span timing and type. Read exact timings from the waterfall.
+- **Search** by span name or filter by kind or error. Parent rows stay visible for context.
+- **Inspect** recorded inputs, outputs, attributes and normalized JSON. Retry links use explicit IDs. Matching tool names alone do not imply a retry.
+
+| Shortcut | Action |
+| --- | --- |
+| Space | Play or pause |
+| ← / → | Step to the previous or next span |
+| E | Cycle through errors |
+| / | Search the waterfall |
+| ? | Show shortcuts |
+
+### Privacy and limits
+
+Trace data stays in the browser tab. No account, model API, analytics or upload endpoint. Reloading clears imported data. Hosting still serves the app and examples. Use a local build for sensitive runs. Review traces before copying, exporting or sharing them. Inputs, outputs and exception messages can contain secrets.
+
+This is a viewer for recorded spans. It never executes tool calls or contacts a model. Each import replaces the previous batch. Limits are 10 MiB, 5,000 distinct spans per batch and 64 levels of nesting. Large payload previews are truncated. Copying JSON includes the full recorded value.
+
+## Record a Python run
+
+Use Python 3.10+ with the standard library.
+
+```sh
+python examples/record.py > trace.json
+```
+
+Drop `trace.json` onto the viewer. The [recorder](examples/record.py) wraps synchronous calls with a context manager, captures elapsed time and exceptions, and connects retries to the previous attempt. Instrument your own function by adapting the example. Record token usage only on individual calls so the sum stays meaningful.
+
+## Run locally
+
+Use Node.js 24 and npm.
+
+```sh
+git clone https://github.com/imnatann/trace-theater.git
+cd trace-theater
+npm ci
+npm run dev
+```
+
+To verify changes and run the browser suite:
+
+```sh
+npm run check
+npx playwright install chromium
+npm run e2e
+python -m unittest discover examples
+```
+
+`npm run check` runs unit tests, type checking and the production build. The static site is in `dist/`. Serve it with `npm run preview`.
+
+## Contributing
+
+A useful bug report includes a tiny synthetic trace, expected behavior and browser version. For a new format, include a small fixture and a test covering the normalized timestamps and parent links in [the parser suite](tests/parse.test.ts). Keep real customer data out of issues and pull requests.
+
+Built by [Natan](https://github.com/imnatann) with AI-assisted implementation and review. [MIT](LICENSE) · [Dependency notices](public/THIRD-PARTY.txt)
