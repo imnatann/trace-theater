@@ -36,6 +36,7 @@ const OUTPUT_KEYS = [
 ] as const
 
 const RETRY_KEYS = ['retry_of', 'gen_ai.retry_of', 'retryOf', 'llm.retry_of'] as const
+const COST_ATTR_KEYS = ['gen_ai.usage.cost_usd', 'llm.cost.total', 'cost_usd'] as const
 
 interface InternalSpan {
   span: Span
@@ -47,6 +48,8 @@ interface InternalSpan {
 interface TraceRecord {
   id: string
   name?: string
+  tokens?: number
+  costUsd?: number
   spans: Map<string, InternalSpan>
 }
 
@@ -115,6 +118,25 @@ function tokenCount(value: unknown, label: string): number {
   const n = parseInt64(value, label)
   if (n < 0) throw new Error(`Invalid ${label}: must be non-negative`)
   return n
+}
+
+function parseCost(value: unknown, label: string): number {
+  let n: number
+  if (typeof value === 'number') {
+    n = value
+  } else if (typeof value === 'string') {
+    const s = value.trim()
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)) {
+      throw new Error(`Invalid ${label}: expected a non-negative decimal number`)
+    }
+    n = Number(s)
+  } else {
+    throw new Error(`Invalid ${label}: expected a non-negative number`)
+  }
+  if (!Number.isFinite(n) || n < 0) {
+    throw new Error(`Invalid ${label}: expected a finite non-negative number`)
+  }
+  return n === 0 ? 0 : n
 }
 
 function decodeAnyValue(value: unknown, key: string): unknown {
@@ -201,6 +223,25 @@ function pickAttr(attrs: Record<string, unknown>, keys: readonly string[]): unkn
     if (v !== undefined && v !== null) return v
   }
   return undefined
+}
+
+function hasNonUsdCurrency(attrs: Record<string, unknown>): boolean {
+  for (const [key, value] of Object.entries(attrs)) {
+    const k = key.toLowerCase()
+    if (k !== 'currency' && !k.endsWith('.currency') && !k.endsWith('_currency')) continue
+    if (value === undefined || value === null) continue
+    if (typeof value !== 'string') return true
+    const cur = value.trim().toLowerCase()
+    if (cur.length > 0 && cur !== 'usd' && cur !== '$') return true
+  }
+  return false
+}
+
+function attributeCost(attrs: Record<string, unknown>, ctx: string): number | undefined {
+  const raw = pickAttr(attrs, COST_ATTR_KEYS)
+  if (raw === undefined) return undefined
+  if (hasNonUsdCurrency(attrs)) return undefined
+  return parseCost(raw, `costUsd attribute in ${ctx}`)
 }
 
 function maybeJson(value: unknown): unknown {
@@ -382,7 +423,10 @@ function parseOtlpStatus(
   return { status: 'error', error }
 }
 
-function extractTokens(attrs: Record<string, unknown>, ctx: string): number | undefined {
+function extractTokens(
+  attrs: Record<string, unknown>,
+  ctx: string,
+): { tokens?: number; partial: boolean } {
   const totalRaw = pickAttr(attrs, [
     'gen_ai.usage.total_tokens',
     'llm.usage.total_tokens',
@@ -406,13 +450,13 @@ function extractTokens(attrs: Record<string, unknown>, ctx: string): number | un
   const input = inputRaw === undefined ? undefined : tokenCount(inputRaw, `input tokens in ${ctx}`)
   const output =
     outputRaw === undefined ? undefined : tokenCount(outputRaw, `output tokens in ${ctx}`)
-  if (total !== undefined) return total
+  if (total !== undefined) return { tokens: total, partial: false }
   if (input !== undefined || output !== undefined) {
     const sum = (input ?? 0) + (output ?? 0)
     if (!Number.isSafeInteger(sum)) throw new Error(`Unsafe token count in ${ctx}`)
-    return sum
+    return { tokens: sum, partial: input === undefined || output === undefined }
   }
-  return undefined
+  return { partial: false }
 }
 
 function parseOtlpSpan(
@@ -446,7 +490,12 @@ function parseOtlpSpan(
   const attributes = decodeAttributes(s.attributes, ctx)
   const kind = classifyKind(name, attributes)
   const statusInfo = parseOtlpStatus(s.status, attributes, s.events)
-  const tokens = extractTokens(attributes, ctx)
+  const usage = extractTokens(attributes, ctx)
+  const explicitCost =
+    s.costUsd !== undefined && s.costUsd !== null
+      ? parseCost(s.costUsd, `costUsd in ${ctx}`)
+      : undefined
+  const costUsd = explicitCost ?? attributeCost(attributes, ctx)
   const input = maybeJson(pickAttr(attributes, INPUT_KEYS))
   const output = maybeJson(pickAttr(attributes, OUTPUT_KEYS))
   const retryOf = pickAttr(attributes, RETRY_KEYS)
@@ -460,7 +509,9 @@ function parseOtlpSpan(
   if (input !== undefined) span.input = input
   if (output !== undefined) span.output = output
   if (Object.keys(attributes).length > 0) span.attributes = attributes
-  if (tokens !== undefined) span.tokens = tokens
+  if (usage.tokens !== undefined) span.tokens = usage.tokens
+  if (usage.partial) span.tokensPartial = true
+  if (costUsd !== undefined) span.costUsd = costUsd
   if (typeof retryOf === 'string' && retryOf.length > 0) span.retryOf = retryOf
 
   return { traceId, span, startNs, endNs }
@@ -519,6 +570,19 @@ function parseNativeSpan(raw: unknown, ctx: string): Span {
   if (s.tokens !== undefined && s.tokens !== null) {
     span.tokens = tokenCount(s.tokens, `tokens in ${ctx}`)
   }
+  if (s.tokensPartial !== undefined && s.tokensPartial !== null) {
+    if (typeof s.tokensPartial !== 'boolean') {
+      throw new Error(`Invalid tokensPartial in ${ctx}: expected boolean`)
+    }
+    span.tokensPartial = s.tokensPartial
+  }
+  const explicitCost =
+    s.costUsd !== undefined && s.costUsd !== null
+      ? parseCost(s.costUsd, `costUsd in ${ctx}`)
+      : undefined
+  const costUsd =
+    explicitCost ?? (span.attributes ? attributeCost(span.attributes, ctx) : undefined)
+  if (costUsd !== undefined) span.costUsd = costUsd
   if (s.retryOf !== undefined && s.retryOf !== null) {
     if (typeof s.retryOf !== 'string') throw new Error(`Invalid retryOf in ${ctx}`)
     if (s.retryOf.trim().length > 0) span.retryOf = s.retryOf
@@ -700,11 +764,31 @@ export function parseTraces(text: string): Trace[] {
     if (!Array.isArray(obj.spans)) {
       throw new Error(`Invalid trace "${id}"${where}: "spans" must be an array`)
     }
+    let tokens: number | undefined
+    if (obj.tokens !== undefined && obj.tokens !== null) {
+      tokens = tokenCount(obj.tokens, `tokens in trace "${id}"${where}`)
+    }
+    let costUsd: number | undefined
+    if (obj.costUsd !== undefined && obj.costUsd !== null) {
+      costUsd = parseCost(obj.costUsd, `costUsd in trace "${id}"${where}`)
+    }
     const rec = getTrace(id)
     if (rec.name !== undefined && rec.name !== name) {
       throw new Error(`Conflicting names for trace "${id}": "${rec.name}" vs "${name}"`)
     }
     rec.name = name
+    if (tokens !== undefined) {
+      if (rec.tokens !== undefined && rec.tokens !== tokens) {
+        throw new Error(`Conflicting tokens for trace "${id}": ${rec.tokens} vs ${tokens}`)
+      }
+      rec.tokens = tokens
+    }
+    if (costUsd !== undefined) {
+      if (rec.costUsd !== undefined && rec.costUsd !== costUsd) {
+        throw new Error(`Conflicting costUsd for trace "${id}": ${rec.costUsd} vs ${costUsd}`)
+      }
+      rec.costUsd = costUsd
+    }
     for (let i = 0; i < obj.spans.length; i++) {
       const span = parseNativeSpan(obj.spans[i], `span #${i + 1} in trace "${id}"${where}`)
       addSpan(rec, { span, seq: nextSeq++ })
@@ -796,7 +880,10 @@ export function parseTraces(text: string): Trace[] {
     }
     const ordered = orderSpans(rec.id, entries)
     const name = rec.name ?? ordered[0]?.name ?? rec.id
-    result.push({ id: rec.id, name, spans: ordered })
+    const trace: Trace = { id: rec.id, name, spans: ordered }
+    if (rec.tokens !== undefined) trace.tokens = rec.tokens
+    if (rec.costUsd !== undefined) trace.costUsd = rec.costUsd
+    result.push(trace)
   }
   return result
 }

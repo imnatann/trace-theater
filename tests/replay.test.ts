@@ -22,7 +22,7 @@ test('failed tool opens first and has an explicit successful retry', () => {
   assert.equal(nextError(t, retry, retry.start), failed)
 })
 test('all examples round-trip through native export', () => {
-  for (const name of ['research', 'checkout', 'support']) {
+  for (const name of ['research', 'research-v2', 'checkout', 'support']) {
     const t = demo(name)
     assert.deepEqual(parseTraces(JSON.stringify(t)), [t])
   }

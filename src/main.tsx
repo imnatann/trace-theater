@@ -8,7 +8,7 @@ import { parseTraces } from './parse'
 const root = createRoot(document.getElementById('root')!)
 async function init() {
   const examples = await Promise.all(
-    ['research', 'checkout', 'support'].map(async (name) => {
+    ['research', 'research-v2', 'checkout', 'support'].map(async (name) => {
       const response = await fetch('./examples/' + name + '.json')
       if (!response.ok) throw new Error('Missing example ' + name)
       return parseTraces(await response.text())[0]

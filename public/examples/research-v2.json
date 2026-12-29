@@ -1,0 +1,262 @@
+{
+  "id": "tr_41d37b2f962c",
+  "name": "Market research agent · v2",
+  "spans": [
+    {
+      "id": "sp_v2_root",
+      "name": "Research agent",
+      "kind": "agent",
+      "start": 0,
+      "end": 10400,
+      "status": "ok",
+      "input": {
+        "brief": "Compare observability tools for AI agents in 2026",
+        "depth": "standard"
+      },
+      "output": {
+        "report": "reports/market-research-2026-v2.md",
+        "sources": 5,
+        "citations_verified": true
+      },
+      "attributes": {
+        "agent": "research-agent",
+        "workflow": "market-research",
+        "max_steps": 8
+      }
+    },
+    {
+      "id": "sp_v2_plan",
+      "name": "Plan research",
+      "kind": "llm",
+      "start": 200,
+      "end": 1250,
+      "status": "ok",
+      "parentId": "sp_v2_root",
+      "input": {
+        "brief": "Compare observability tools for AI agents in 2026",
+        "depth": "standard"
+      },
+      "output": {
+        "steps": [
+          "Search internal index",
+          "Search web for recent comparisons",
+          "Read top report",
+          "Rank candidate sources",
+          "Synthesize findings"
+        ]
+      },
+      "attributes": {
+        "model": "gpt-4.1-mini",
+        "temperature": 0.2,
+        "prompt_tokens": 512,
+        "completion_tokens": 190
+      },
+      "tokens": 702,
+      "costUsd": 0.0051
+    },
+    {
+      "id": "sp_v2_gather",
+      "name": "Gather sources",
+      "kind": "agent",
+      "start": 1450,
+      "end": 6500,
+      "status": "ok",
+      "parentId": "sp_v2_root",
+      "input": {
+        "topic": "AI agent observability tools",
+        "source_types": ["index", "web"]
+      },
+      "output": {
+        "documents": 5,
+        "notes": "Three vendor comparisons and two market reports collected and ranked."
+      },
+      "attributes": {
+        "agent": "source-gatherer",
+        "max_parallel": 3
+      }
+    },
+    {
+      "id": "sp_v2_index",
+      "name": "Search index",
+      "kind": "retrieval",
+      "start": 1700,
+      "end": 3050,
+      "status": "ok",
+      "parentId": "sp_v2_gather",
+      "input": {
+        "query": "AI agent observability platforms",
+        "top_k": 4
+      },
+      "output": [
+        {
+          "id": "doc_101",
+          "title": "Tracing AI agents",
+          "score": 0.94
+        },
+        {
+          "id": "doc_102",
+          "title": "Observability market map",
+          "score": 0.88
+        }
+      ],
+      "attributes": {
+        "index": "research-corpus",
+        "matches": 4
+      }
+    },
+    {
+      "id": "sp_v2_search",
+      "name": "web_search",
+      "kind": "tool",
+      "start": 3250,
+      "end": 4250,
+      "status": "ok",
+      "parentId": "sp_v2_gather",
+      "input": {
+        "query": "AI agent tracing tools comparison",
+        "max_results": 5
+      },
+      "output": {
+        "results": [
+          {
+            "title": "AI Tracing Landscape 2026",
+            "url": "https://example.org/reports/ai-tracing-2026"
+          },
+          {
+            "title": "Agent Observability Guide",
+            "url": "https://example.org/guides/agent-observability"
+          }
+        ]
+      },
+      "attributes": {
+        "provider": "search",
+        "endpoint": "https://api.example.org/search",
+        "status_code": 200,
+        "attempt": 1
+      }
+    },
+    {
+      "id": "sp_v2_fetch",
+      "name": "fetch_page",
+      "kind": "tool",
+      "start": 4450,
+      "end": 5750,
+      "status": "ok",
+      "parentId": "sp_v2_gather",
+      "input": {
+        "url": "https://example.org/reports/ai-tracing-2026"
+      },
+      "output": {
+        "title": "AI Tracing Landscape 2026",
+        "excerpt": "Open-source tracing is converging on OpenTelemetry spans with local-first debugging workflows."
+      },
+      "attributes": {
+        "status_code": 200,
+        "content_type": "text/html",
+        "bytes": 48210
+      }
+    },
+    {
+      "id": "sp_v2_rank",
+      "name": "rank_sources",
+      "kind": "tool",
+      "start": 5950,
+      "end": 6350,
+      "status": "ok",
+      "parentId": "sp_v2_gather",
+      "input": {
+        "candidates": 6,
+        "criteria": ["recency", "relevance", "authority"]
+      },
+      "output": {
+        "ranked": [
+          {
+            "title": "AI Tracing Landscape 2026",
+            "rank": 1,
+            "score": 0.92
+          },
+          {
+            "title": "Agent Observability Guide",
+            "rank": 2,
+            "score": 0.87
+          }
+        ],
+        "selected": 5
+      },
+      "attributes": {
+        "scorer": "source-ranker",
+        "status_code": 200
+      }
+    },
+    {
+      "id": "sp_v2_synth",
+      "name": "Synthesize findings",
+      "kind": "llm",
+      "start": 6700,
+      "end": 8950,
+      "status": "ok",
+      "parentId": "sp_v2_root",
+      "input": {
+        "brief": "Compare observability tools for AI agents in 2026",
+        "documents": 5
+      },
+      "output": {
+        "summary": "Local-first tracing tools lead on developer experience, while hosted platforms lead on team collaboration.",
+        "recommendations": [
+          "Prioritize offline debugging and span-level inspection",
+          "Support OpenTelemetry import and export"
+        ]
+      },
+      "attributes": {
+        "model": "gpt-4.1",
+        "temperature": 0.2,
+        "prompt_tokens": 760,
+        "completion_tokens": 330
+      },
+      "tokens": 1090,
+      "costUsd": 0.0075
+    },
+    {
+      "id": "sp_v2_save",
+      "name": "save_report",
+      "kind": "tool",
+      "start": 9000,
+      "end": 9550,
+      "status": "ok",
+      "parentId": "sp_v2_root",
+      "input": {
+        "title": "Market research agent · v2",
+        "format": "markdown",
+        "sections": 4
+      },
+      "output": {
+        "path": "reports/market-research-2026-v2.md",
+        "bytes": 8260
+      },
+      "attributes": {
+        "storage": "local",
+        "status_code": 200
+      }
+    },
+    {
+      "id": "sp_v2_verify",
+      "name": "verify_citations",
+      "kind": "tool",
+      "start": 9600,
+      "end": 10400,
+      "status": "ok",
+      "parentId": "sp_v2_root",
+      "input": {
+        "sources": 5
+      },
+      "output": {
+        "verified": 5,
+        "broken": 0
+      },
+      "attributes": {
+        "checker": "citation-lint",
+        "status_code": 200
+      }
+    }
+  ]
+}

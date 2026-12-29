@@ -7,7 +7,7 @@ import './import.css'
 const MAX_BYTES = 10 * 1024 * 1024
 
 type Tab = 'file' | 'paste'
-type Source = { kind: 'file'; file: File } | { kind: 'paste'; text: string }
+type Source = { kind: 'file'; files: File[] } | { kind: 'paste'; text: string }
 
 function formatBytes(n: number): string {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB'
@@ -29,11 +29,13 @@ function validateFile(file: File): void {
 export function ImportDialog({
   onClose,
   onImport,
-  initialFile,
+  initialFiles,
+  target,
 }: {
   onClose: () => void
   onImport: (traces: Trace[]) => void
-  initialFile?: File
+  initialFiles?: File[]
+  target?: 'a' | 'b'
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -63,20 +65,28 @@ export function ImportDialog({
       setBusy(true)
       setError(null)
       try {
-        let content: string
+        let contents: string[]
         if (source.kind === 'file') {
-          validateFile(source.file)
-          setFileName(source.file.name)
-          content = await source.file.text()
+          if (source.files.length > (target ? 1 : 2))
+            throw new Error(target ? 'Select one file for this run.' : 'Choose at most two files.')
+          source.files.forEach(validateFile)
+          setFileName(source.files.map((f) => f.name).join(' · '))
+          contents = await Promise.all(source.files.map((f) => f.text()))
         } else {
-          content = source.text
-          if (new Blob([content]).size > MAX_BYTES) throw new Error('Pasted data exceeds 10 MB.')
+          contents = [source.text]
+          if (new Blob(contents).size > MAX_BYTES) throw new Error('Pasted data exceeds 10 MB.')
         }
         if (seq !== seqRef.current) return
-        if (!content.trim()) throw new Error('Nothing to import — the input is empty.')
+        if (contents.some((t) => !t.trim()))
+          throw new Error('Nothing to import — the input is empty.')
         let traces: Trace[]
         try {
-          traces = parseTraces(content)
+          const batches = contents.map((t) => parseTraces(t))
+          // Each file supplies its first run to a comparison, even for overlapping trace IDs.
+          traces = [
+            ...batches.map((batch) => batch[0]),
+            ...batches.flatMap((batch) => batch.slice(1)),
+          ]
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e)
           throw new Error(e instanceof SyntaxError ? `Invalid JSON: ${msg}` : msg)
@@ -94,26 +104,26 @@ export function ImportDialog({
         setError(e instanceof Error ? e.message : String(e))
       }
     },
-    [onImport, onClose],
+    [onImport, onClose, target],
   )
 
   useEffect(() => {
     if (startedRef.current) return
     startedRef.current = true
-    if (initialFile) void run({ kind: 'file', file: initialFile })
-  }, [initialFile, run])
+    if (initialFiles) void run({ kind: 'file', files: initialFiles })
+  }, [initialFiles, run])
 
   const pick = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const files = Array.from(e.target.files ?? [])
     e.target.value = ''
-    if (file) void run({ kind: 'file', file })
+    if (files.length) void run({ kind: 'file', files })
   }
 
   const drop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault()
     setDragOver(false)
-    const file = e.dataTransfer.files?.[0]
-    if (file) void run({ kind: 'file', file })
+    const files = Array.from(e.dataTransfer.files)
+    if (files.length) void run({ kind: 'file', files })
   }
 
   const switchTab = (next: Tab) => {
@@ -142,9 +152,13 @@ export function ImportDialog({
         <header className="tt-import-head">
           <div>
             <h2 id="tt-import-title" className="tt-import-title">
-              Import traces
+              {target ? 'Import ' + (target === 'a' ? 'baseline' : 'candidate') : 'Import traces'}
             </h2>
-            <p className="tt-import-sub">Open OTLP or Trace Theater JSON to explore locally.</p>
+            <p className="tt-import-sub">
+              {target
+                ? 'The first trace will fill this side.'
+                : 'Open two files to compare them in order, A then B.'}
+            </p>
           </div>
           <button
             type="button"
@@ -200,6 +214,7 @@ export function ImportDialog({
               <input
                 ref={inputRef}
                 type="file"
+                multiple={!target}
                 accept=".json,.jsonl,application/json"
                 className="tt-import-input"
                 onChange={pick}
@@ -210,7 +225,11 @@ export function ImportDialog({
                 {busy ? <Loader2 size={26} className="tt-import-spin" /> : <Upload size={26} />}
               </span>
               <p className="tt-import-drop-title">
-                {busy ? 'Reading traces…' : 'Drop a trace file here'}
+                {busy
+                  ? 'Reading traces…'
+                  : target
+                    ? 'Drop a trace file here'
+                    : 'Drop one or two trace files here'}
               </p>
               <p className="tt-import-hint">
                 or{' '}
@@ -224,7 +243,7 @@ export function ImportDialog({
                 </button>
               </p>
               <p className="tt-import-hint tt-import-meta">
-                .json or .jsonl · OTLP or Trace Theater · up to 10 MB
+                .json or .jsonl · OTLP or Trace Theater · up to 10 MB each
               </p>
               {fileName && (
                 <p className="tt-import-filename">

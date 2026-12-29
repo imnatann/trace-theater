@@ -12,11 +12,15 @@ export interface Span {
   output?: unknown
   attributes?: Record<string, unknown>
   tokens?: number
+  costUsd?: number
+  tokensPartial?: boolean
   retryOf?: string
 }
 export interface Trace {
   id: string
   name: string
+  tokens?: number
+  costUsd?: number
   spans: Span[] // sorted by start, parent before child
 }
 export const duration = (t: Trace) => Math.max(1, ...t.spans.map((s) => s.end))

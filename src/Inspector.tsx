@@ -1,3 +1,4 @@
+import { formatMetric } from './metrics'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
@@ -266,9 +267,15 @@ export function Inspector({
               <span>
                 <span className="insp-meta-k">Duration</span> {time(dur)}
               </span>
+              {span.costUsd !== undefined && (
+                <span>
+                  <span className="insp-meta-k">Cost</span> {formatMetric('cost', span.costUsd)}
+                </span>
+              )}
               {span.tokens !== undefined && (
                 <span>
                   <span className="insp-meta-k">Tokens</span> {span.tokens.toLocaleString()}
+                  {span.tokensPartial ? ' partial' : ''}
                 </span>
               )}
             </div>
