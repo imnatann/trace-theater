@@ -50,7 +50,8 @@
         "prompt_tokens": 612,
         "completion_tokens": 230
       },
-      "tokens": 842
+      "tokens": 842,
+      "costUsd": 0.0064
     },
     {
       "id": "sp_gather",
@@ -200,7 +201,8 @@
         "prompt_tokens": 980,
         "completion_tokens": 406
       },
-      "tokens": 1386
+      "tokens": 1386,
+      "costUsd": 0.0104
     },
     {
       "id": "sp_save",
